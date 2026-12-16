@@ -76,53 +76,52 @@ const websiteJsonLd = {
 
 <BaseLayout title={settings.name}>
   <script is:inline type="application/ld+json" set:html={serializeJsonLd(websiteJsonLd)} />
-  <!-- Hero Section -->
-
   <!-- Main Content Grid -->
-  <section class="container mx-auto pt-0 pb-2">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8">
-      <!-- Left Column: Posts List -->
-      <div class="lg:col-span-8 space-y-5">
+  <section class="container mx-auto pt-5 sm:pt-7 pb-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+      <!-- Left Column: Hero & Minimal Hairline Cards -->
+      <div class="lg:col-span-8 space-y-7 sm:space-y-8">
         <!-- Hero Text Block -->
-        <div class="space-y-3 text-center md:text-left max-w-3xl mb-2 pt-1">
+        <div class="space-y-4 text-center md:text-left max-w-3xl">
           <div class="space-y-2.5">
-            <div class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-primary/20 bg-primary/10 text-primary hover:bg-primary/20">
-              {homeUi.badge}
-            </div>
-            <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl xl:text-5xl pb-1 bg-clip-text text-transparent bg-gradient-to-r from-foreground via-foreground to-foreground/75">
+            <h1 class="text-3xl sm:text-4xl xl:text-[2.65rem] font-extrabold tracking-tight text-foreground leading-[1.15]">
               {homeUi.taglineFallback}
             </h1>
-            <p class="mx-auto md:mx-0 max-w-[620px] text-muted-foreground text-base md:text-lg leading-relaxed">
+            <p class="mx-auto md:mx-0 max-w-[600px] text-[15px] sm:text-base text-muted-foreground leading-relaxed text-pretty">
               {homeUi.subtitleFallback}
             </p>
             <div class="flex flex-wrap items-center justify-center md:justify-start gap-x-2.5 gap-y-1 text-xs sm:text-sm text-muted-foreground pt-0.5">
               <span class="font-medium text-foreground/85">
                 {homeUi.focusLine || '聚焦 Java · JVM · Spring · 数据库与分布式系统实战'}
               </span>
-              <span class="hidden sm:inline text-border" aria-hidden="true">
-                |
+              <span
+                class="hidden sm:inline text-muted-foreground/45 select-none"
+                aria-hidden="true"
+              >
+                ·
               </span>
               <span class="font-mono text-xs tabular-nums text-muted-foreground">
                 {posts.length} 篇文章 · {wordCountLabel} · {activeSeries.length} 个专栏
               </span>
             </div>
           </div>
-          <div class="flex flex-wrap gap-2.5 justify-center md:justify-start pt-1.5">
+
+          <div class="flex flex-wrap items-center gap-2.5 justify-center md:justify-start pt-1">
             <a
               href="/series/"
               class:list={[
                 buttonVariants({ size: 'default' }),
-                'rounded-full px-6 bg-foreground text-background hover:bg-foreground/90 shadow-md transition-all',
+                'group rounded-lg px-5 bg-foreground text-background shadow-xs hover:bg-foreground/90 transition-colors',
               ]}
             >
               {homeUi.readButton}
-              <ArrowRight className="ml-1.5 w-4 h-4" />
+              <ArrowRight className="ml-1.5 w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" />
             </a>
             <a
               href="/archives/"
               class:list={[
                 buttonVariants({ size: 'default', variant: 'outline' }),
-                'rounded-full px-5 bg-background hover:bg-muted text-foreground shadow-sm border transition-all',
+                'rounded-lg px-5 bg-card border-border text-foreground shadow-xs hover:bg-muted transition-colors dark:bg-white/[0.02] dark:hover:bg-white/[0.06]',
               ]}
             >
               {homeUi.archivesButton}
@@ -131,7 +130,7 @@ const websiteJsonLd = {
               href={settings.links.rss}
               class:list={[
                 buttonVariants({ size: 'default', variant: 'ghost' }),
-                'rounded-full px-4 text-muted-foreground hover:text-foreground hover:bg-muted transition-all gap-1.5',
+                'rounded-lg px-3.5 text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors gap-1.5',
               ]}
             >
               <Rss className="w-4 h-4" />
@@ -142,15 +141,15 @@ const websiteJsonLd = {
 
         {/* 移动端精选专栏快捷入口 */}
         {activeSeries.length > 0 && (
-          <div class="lg:hidden space-y-2">
+          <div class="lg:hidden space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-primary" />
+              <span class="text-xs font-semibold tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5" />
                 系统专栏
               </span>
               <a
                 href="/series/"
-                class="text-xs font-medium text-muted-foreground hover:text-primary transition-colors flex items-center gap-0.5"
+                class="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-0.5"
               >
                 全部 {activeSeries.length} 个
                 <ArrowRight className="w-3 h-3" />
@@ -160,13 +159,13 @@ const websiteJsonLd = {
               {activeSeries.slice(0, 6).map((summary) => (
                 <a
                   href={getSeriesPath(summary.series.id)}
-                  class="shrink-0 w-48 rounded-xl border border-border/70 bg-card p-3 shadow-xs hover:border-primary/40 transition-colors"
+                  class="shrink-0 w-48 rounded-xl border border-border bg-card p-3 shadow-[0_1px_2px_rgba(0,0,0,0.025)] hover:border-foreground/25 transition-colors dark:bg-white/[0.015] dark:shadow-none"
                 >
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-semibold text-sm text-foreground truncate">
+                  <div class="flex items-baseline justify-between gap-2">
+                    <span class="font-medium text-sm text-foreground truncate">
                       {summary.series.data.name}
                     </span>
-                    <span class="shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-primary/10 text-primary tabular-nums">
+                    <span class="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
                       {summary.postCount} 篇
                     </span>
                   </div>
@@ -179,78 +178,88 @@ const websiteJsonLd = {
           </div>
         )}
 
-        <div
-          id="latest-posts"
-          class="flex items-center justify-between border-b pb-2 mb-2 scroll-mt-20"
-        >
-          <h2 class="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
-            {homeUi.latestTitle}
-          </h2>
-          <a
-            href="/archives/"
-            class="text-xs sm:text-sm font-medium text-muted-foreground hover:text-primary transition-colors flex items-center gap-1"
+        <!-- Latest Posts Grid -->
+        <div class="space-y-4">
+          <div
+            id="latest-posts"
+            class="flex items-baseline justify-between border-b border-border/80 pb-3 scroll-mt-20"
           >
-            {homeUi.viewAllText}
-            <ArrowRight className="w-3.5 h-3.5" />
-          </a>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          {latestPosts.map((post, index) => {
-            const seriesEntry = seriesByPostId.get(post.id);
-            const seriesLabel = seriesEntry?.data.name;
-            const categoryLabel = post.data.category
-              ? categoryMap.get(post.data.category) || post.data.category
-              : undefined;
-            const mainTagLabel = getDedupedMainTagLabel(
-              post.data.tags,
-              tagMap,
-              seriesLabel || categoryLabel
-            );
-
-            return (
-              <PostCard
-                post={post}
-                index={index}
-                featured={index === 0}
-                seriesLabel={seriesLabel}
-                categoryLabel={categoryLabel}
-                mainTagLabel={mainTagLabel}
-                readingTime={readingTimeById.get(post.id)}
-              />
-            );
-          })}
-        </div>
-
-        {posts.length > latestPosts.length && (
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs sm:text-sm">
-            <span class="text-muted-foreground">
-              首页仅展示最新 {latestPosts.length} 篇（全站共 {posts.length} 篇 ·{' '}
-              {activeSeries.length} 个专栏）
-            </span>
-            <div class="flex items-center gap-4 font-medium">
-              <a
-                href="/series/"
-                class="inline-flex items-center gap-1 text-primary hover:underline underline-offset-4"
-              >
-                按专栏系统阅读 <ArrowRight className="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="/archives/"
-                class="inline-flex items-center gap-1 text-foreground/80 hover:text-primary transition-colors"
-              >
-                浏览完整归档 <ArrowRight className="w-3.5 h-3.5" />
-              </a>
+            <div class="flex items-baseline gap-2.5">
+              <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                {homeUi.latestTitle}
+              </h2>
+              <span class="font-mono text-xs tabular-nums text-muted-foreground/75">
+                {latestPosts.length} / {posts.length}
+              </span>
             </div>
+            <a
+              href="/archives/"
+              class="group text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1"
+            >
+              {homeUi.viewAllText}
+              <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+            </a>
           </div>
-        )}
 
-        {posts.length === 0 && <EmptyState type="post" class="w-full" />}
+          <div class="grid gap-4 sm:grid-cols-2">
+            {latestPosts.map((post, index) => {
+              const seriesEntry = seriesByPostId.get(post.id);
+              const seriesLabel = seriesEntry?.data.name;
+              const categoryLabel = post.data.category
+                ? categoryMap.get(post.data.category) || post.data.category
+                : undefined;
+              const mainTagLabel = getDedupedMainTagLabel(
+                post.data.tags,
+                tagMap,
+                seriesLabel || categoryLabel
+              );
+
+              return (
+                <PostCard
+                  post={post}
+                  index={index}
+                  featured={index === 0}
+                  seriesLabel={seriesLabel}
+                  categoryLabel={categoryLabel}
+                  mainTagLabel={mainTagLabel}
+                  readingTime={readingTimeById.get(post.id)}
+                />
+              );
+            })}
+          </div>
+
+          {posts.length > latestPosts.length && (
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3.5 text-xs sm:text-sm dark:bg-white/[0.02]">
+              <span class="text-muted-foreground tabular-nums">
+                首页仅展示最新 {latestPosts.length} 篇（全站共 {posts.length} 篇 ·{' '}
+                {activeSeries.length} 个专栏）
+              </span>
+              <div class="flex items-center gap-4 font-medium">
+                <a
+                  href="/series/"
+                  class="group inline-flex items-center gap-1 text-foreground hover:opacity-80 transition-opacity"
+                >
+                  按专栏系统阅读
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </a>
+                <a
+                  href="/archives/"
+                  class="group inline-flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  浏览完整归档
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </a>
+              </div>
+            </div>
+          )}
+
+          {posts.length === 0 && <EmptyState type="post" class="w-full" />}
+        </div>
       </div>
 
-      <!-- Responsive Sidebar: flows below content on mobile, sticky on desktop -->
-      <div class="w-full mt-2 lg:mt-0 lg:col-span-4 lg:pl-4">
-        <div class="lg:sticky lg:top-20 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:pb-8 sidebar-scrollbar">
+      <!-- Responsive Sidebar: flows below content on mobile, sticky independent scroll on desktop -->
+      <div class="w-full lg:col-span-4 lg:pl-2">
+        <div class="lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto lg:overflow-x-hidden lg:overscroll-contain lg:pr-1.5 lg:pb-6 sidebar-scrollbar">
           <Sidebar
             tags={topTags}
             categories={topCategories}
