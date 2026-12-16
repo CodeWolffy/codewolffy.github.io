@@ -1,25 +1,17 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PostCard from '@/components/blog/PostCard.astro';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
-import {
-  getPublicBlogPostsSorted,
-  createTaxonomyNameMap,
-  getPostSeriesMap,
-  getDedupedMainTagLabel,
-} from '@/utils/posts';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
+import { getDedupedMainTagLabel } from '@/utils/posts';
 import { getReadingTimeMinutes } from '@/utils/reading-time';
 import { getTaxonomyDescription } from '@/utils/seo';
 
 export const prerender = true;
 
 export async function getStaticPaths() {
-  const allPosts = await getPublicBlogPostsSorted();
-  const allCategories = await getCollection('categories');
-  const categoryMap = createTaxonomyNameMap(allCategories);
+  const { posts: allPosts, categoryMap } = await getSiteContentSnapshot();
 
-  // Get unique categories from posts
   const uniqueCategories = [
     ...new Set(
       allPosts
@@ -39,10 +31,7 @@ export async function getStaticPaths() {
 }
 
 const { posts, categoryName } = Astro.props;
-
-const [allTags, allSeries] = await Promise.all([getCollection('tags'), getCollection('series')]);
-const tagMap = createTaxonomyNameMap(allTags);
-const seriesByPostId = getPostSeriesMap(allSeries);
+const { tagMap, seriesByPostId } = await getSiteContentSnapshot();
 ---
 
 <BaseLayout
@@ -83,6 +72,7 @@ const seriesByPostId = getPostSeriesMap(allSeries);
               <PostCard
                 post={post}
                 index={index}
+                headingTag="h2"
                 seriesLabel={seriesLabel}
                 categoryLabel={categoryName}
                 mainTagLabel={mainTagLabel}

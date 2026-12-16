@@ -7,33 +7,15 @@ import { ArrowRight, BookOpen, Rss } from 'lucide-react';
 import PostCard from '@/components/blog/PostCard.astro';
 import EmptyState from '@/components/ui/EmptyState.astro';
 import Sidebar from '@/components/Sidebar.astro';
-import { getCollection } from 'astro:content';
 import { calculateReadingTime } from '@/utils/reading-time';
-import { getSiteSettings } from '@/utils/site-settings';
 import { getSeriesPath } from '@/utils/content-paths';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
 import { serializeJsonLd } from '@/utils/seo';
-import {
-  countPostCategories,
-  countPostTags,
-  createSeriesSummaries,
-  createTaxonomyNameMap,
-  getDedupedMainTagLabel,
-  getPostSeriesMap,
-  getPublicBlogPostsSorted,
-} from '@/utils/posts';
+import { countPostCategories, countPostTags, getDedupedMainTagLabel } from '@/utils/posts';
 
-const settings = await getSiteSettings();
+const { settings, posts, categoryMap, tagMap, seriesByPostId, seriesSummaries } =
+  await getSiteContentSnapshot();
 const homeUi = settings.ui.home;
-
-const posts = await getPublicBlogPostsSorted();
-
-const allCategories = await getCollection('categories');
-const allTags = await getCollection('tags');
-const allSeries = await getCollection('series');
-
-const categoryMap = createTaxonomyNameMap(allCategories);
-const tagMap = createTaxonomyNameMap(allTags);
-const seriesByPostId = getPostSeriesMap(allSeries);
 
 const readingTimeById = new Map<string, number>();
 let totalWordCount = 0;
@@ -51,7 +33,6 @@ const sortedTags = countPostTags(posts, tagMap);
 const sortedCategories = countPostCategories(posts, categoryMap);
 
 // 活跃专栏数据
-const seriesSummaries = createSeriesSummaries(allSeries, posts);
 const activeSeries = seriesSummaries.filter((summary) => summary.postCount > 0);
 const featuredSeries = activeSeries.slice(0, 4).map((summary) => ({
   id: summary.series.id,
@@ -267,20 +248,15 @@ const websiteJsonLd = {
         {posts.length === 0 && <EmptyState type="post" class="w-full" />}
       </div>
 
-      <!-- Mobile Sidebar Content (Moved to bottom) -->
-      <div class="lg:hidden w-full mt-2">
-        <Sidebar
-          tags={topTags}
-          categories={topCategories}
-          featuredSeries={featuredSeries}
-          className="w-full"
-        />
-      </div>
-
-      <!-- Right Column: Sidebar (独立分开滑动) -->
-      <div class="hidden lg:block lg:col-span-4 pl-4">
-        <div class="sticky top-20 max-h-[calc(100vh-5.5rem)] overflow-y-auto overscroll-contain pr-1 pb-8 sidebar-scrollbar">
-          <Sidebar tags={topTags} categories={topCategories} featuredSeries={featuredSeries} />
+      <!-- Responsive Sidebar: flows below content on mobile, sticky on desktop -->
+      <div class="w-full mt-2 lg:mt-0 lg:col-span-4 lg:pl-4">
+        <div class="lg:sticky lg:top-20 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:pb-8 sidebar-scrollbar">
+          <Sidebar
+            tags={topTags}
+            categories={topCategories}
+            featuredSeries={featuredSeries}
+            className="w-full"
+          />
         </div>
       </div>
     </div>

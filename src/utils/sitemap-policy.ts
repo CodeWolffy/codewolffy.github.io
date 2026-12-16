@@ -34,7 +34,7 @@ export async function createSitemapPolicy({
     canonicalize: (page: string) => getCanonicalUrl(page, primarySiteUrl).href,
     filter(page: string): boolean {
       const pathname = new URL(page, primarySiteUrl).pathname;
-      if (/^\/(?:keystatic|api|search)(?:\/|$)/.test(pathname)) return false;
+      if (/^\/(?:keystatic|api|search|raw)(?:\/|$)/.test(pathname)) return false;
       if (/^\/404(?:\/|\.html|$)/.test(pathname)) return false;
       const tagMatch = /^\/tags\/(.+?)\/?$/.exec(pathname);
       if (tagMatch) {

@@ -1,7 +1,9 @@
+import { readdir } from 'node:fs/promises';
+import path from 'node:path';
 import { getCollection } from 'astro:content';
 import type { MusicTrack } from '@/components/music/FloatingMusicPlayer';
 
-const discoveredMusicFiles = Object.keys(import.meta.glob('/public/music/**/*.mp3'));
+const PUBLIC_MUSIC_DIR = path.resolve(process.cwd(), 'public/music');
 
 const splitUrl = (value: string) => {
   const match = value.match(/^([^?#]*)(.*)$/);
@@ -39,7 +41,26 @@ const toMusicUrl = (value: string) => {
   return `${encodePathname(pathname)}${suffix}`;
 };
 
-const toPublicMusicUrl = (filePath: string) => toMusicUrl(filePath.replace(/^\/?public\//, ''));
+async function collectPublicMp3Paths(directory: string, relativeBase = ''): Promise<string[]> {
+  try {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const files: string[] = [];
+
+    for (const entry of entries) {
+      const nextRelative = relativeBase ? `${relativeBase}/${entry.name}` : entry.name;
+      const fullPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        files.push(...(await collectPublicMp3Paths(fullPath, nextRelative)));
+      } else if (entry.isFile() && /\.mp3$/i.test(entry.name)) {
+        files.push(`/music/${nextRelative}`);
+      }
+    }
+
+    return files;
+  } catch {
+    return [];
+  }
+}
 
 const uniqueTracks = (files: string[]): MusicTrack[] => {
   const tracks = new Map<string, MusicTrack>();
@@ -54,10 +75,15 @@ const uniqueTracks = (files: string[]): MusicTrack[] => {
 };
 
 export const getMusicTracks = async (): Promise<MusicTrack[]> => {
-  const configuredFiles = (await getCollection('music')).flatMap((entry) => entry.data.files);
+  const [musicEntries, rawDiscovered] = await Promise.all([
+    getCollection('music'),
+    collectPublicMp3Paths(PUBLIC_MUSIC_DIR),
+  ]);
 
-  const discoveredFiles = discoveredMusicFiles
-    .map((filePath) => toPublicMusicUrl(filePath))
+  const configuredFiles = musicEntries.flatMap((entry) => entry.data.files);
+
+  const discoveredFiles = rawDiscovered
+    .map((filePath) => toMusicUrl(filePath))
     .filter((file): file is string => Boolean(file))
     .sort((a, b) => a.localeCompare(b, 'zh-CN'));
 

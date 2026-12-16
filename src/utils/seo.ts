@@ -40,6 +40,7 @@ export function createRobotsTxt(primarySiteUrl: string): string {
     'Allow: /',
     'Disallow: /keystatic/',
     'Disallow: /api/keystatic/',
+    'Disallow: /raw/',
     '',
     `Sitemap: ${new URL('/sitemap-index.xml', primarySiteUrl).href}`,
     '',

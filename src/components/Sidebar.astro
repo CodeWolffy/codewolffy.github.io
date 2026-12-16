@@ -52,7 +52,7 @@ const profileSummary =
         <div class="absolute bottom-1 right-1 w-4 h-4 bg-green-500 border-2 border-background rounded-full"></div>
       </div>
 
-      <h3 class="text-xl font-bold text-foreground">{about?.name || 'CodeWolffy'}</h3>
+      <h2 class="text-xl font-bold text-foreground">{about?.name || 'CodeWolffy'}</h2>
       <p class="text-xs text-muted-foreground mt-1 mb-4">
         {about?.tagline || 'CV高级工程师 & StackOverflow潜水员 & 面向AI编程专家'}
       </p>
@@ -90,10 +90,10 @@ const profileSummary =
   {featuredSeries.length > 0 && (
     <div class="rounded-xl bg-card border border-border/50 p-4 shadow-sm">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="font-bold text-base flex items-center gap-2">
+        <h2 class="font-bold text-base flex items-center gap-2">
           <span class="w-1 h-4 bg-primary rounded-full" />
           精选专栏
-        </h3>
+        </h2>
         <a
           href="/series/"
           class="flex items-center text-xs text-muted-foreground hover:text-primary transition-colors"
@@ -128,10 +128,10 @@ const profileSummary =
 
   {/* Categories Widget */}
   <div class="rounded-xl bg-card border border-border/50 p-4 shadow-sm">
-    <h3 class="font-bold text-base mb-2 flex items-center gap-2">
+    <h2 class="font-bold text-base mb-2 flex items-center gap-2">
       <span class="w-1 h-4 bg-primary rounded-full"></span>
       分类
-    </h3>
+    </h2>
     <ul class="space-y-0.5">
       {categories.map((category) => (
         <li>
@@ -176,10 +176,10 @@ const profileSummary =
   {/* Years Widget */}
   {years.length > 0 && (
     <div class="rounded-xl bg-card border border-border/50 p-3 shadow-sm">
-      <h3 class="font-bold text-base mb-2 flex items-center gap-2">
+      <h2 class="font-bold text-base mb-2 flex items-center gap-2">
         <span class="w-1 h-4 bg-amber-500 rounded-full" />
         年份归档
-      </h3>
+      </h2>
       <ul class="space-y-0.5">
         {years.map((yearItem) => (
           <li>
@@ -208,10 +208,10 @@ const profileSummary =
 
   {/* Tags Widget */}
   <div class="rounded-xl bg-card border border-border/50 p-3 shadow-sm">
-    <h3 class="font-bold text-base mb-2 flex items-center gap-2">
+    <h2 class="font-bold text-base mb-2 flex items-center gap-2">
       <span class="w-1 h-4 bg-secondary-foreground/30 rounded-full"></span>
       热门标签
-    </h3>
+    </h2>
     <div class="flex flex-wrap gap-1.5">
       {tags.map((tag) => (
         <a

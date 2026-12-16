@@ -1,0 +1,164 @@
+/* Pagefind UI overrides */
+
+/* Hide pagefind's built-in search input/clear/icon since we use our own input.
+   NOTE: do NOT hide .pagefind-ui__form — in Pagefind UI v1.x the results drawer
+   (.pagefind-ui__drawer) is a direct child of the form, so hiding the form also
+   hides all search results. Only hide the individual controls inside the form. */
+#pagefind-results .pagefind-ui__search-input,
+#pagefind-results .pagefind-ui__search-clear,
+#pagefind-results .pagefind-ui__form::before {
+  display: none !important;
+}
+
+/* Collapse the form's own box so it contributes no extra space */
+#pagefind-results .pagefind-ui__form {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+#pagefind-results-panel,
+#pagefind-results {
+  overscroll-behavior: contain;
+}
+
+#pagefind-results .pagefind-ui {
+  width: 100%;
+}
+
+#pagefind-results .pagefind-ui__drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  overscroll-behavior: contain;
+}
+
+#pagefind-results .pagefind-ui__drawer > *:not(.pagefind-ui__results-area) {
+  display: none !important;
+}
+
+#pagefind-results .pagefind-ui__results-area {
+  width: 100%;
+  min-width: 0;
+  flex: none;
+  margin-top: 0;
+  max-height: min(65vh, 32rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 767px) {
+  #pagefind-results .pagefind-ui__results-area {
+    max-height: calc(100vh - 8.5rem);
+  }
+}
+
+#pagefind-results .pagefind-ui__results {
+  padding: 0;
+  width: 100%;
+}
+
+#pagefind-results .pagefind-ui__message {
+  height: auto;
+  min-height: 3rem;
+  padding: 0.75rem 0;
+  display: flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#pagefind-results .pagefind-ui__result {
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  margin-bottom: 0.5rem;
+  transition: background-color 0.15s ease;
+}
+
+#pagefind-results .pagefind-ui__result:hover {
+  background: var(--accent);
+}
+
+#pagefind-results .pagefind-ui__result-link {
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+#pagefind-results .pagefind-ui__result-link:hover,
+#pagefind-results .pagefind-ui__result-link:focus-visible {
+  text-decoration: underline;
+}
+
+#pagefind-results .pagefind-ui__result-excerpt {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+#pagefind-results .pagefind-ui__result-nested {
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.375rem;
+  margin-top: 0.25rem;
+  transition: background-color 0.15s ease;
+}
+
+#pagefind-results .pagefind-ui__result-nested:hover {
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+#pagefind-results mark {
+  background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+  border-radius: 0.25rem;
+  padding: 0.05rem 0.25rem;
+}
+
+#pagefind-results .pagefind-ui__button {
+  width: 100%;
+  padding: 0.625rem 1rem;
+  margin: 0.5rem 0;
+  border-radius: 0.5rem;
+  border: 1px dashed var(--border);
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+#pagefind-results .pagefind-ui__button:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+#pagefind-results .pagefind-ui__button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+#pagefind-results .pagefind-ui__results-area::-webkit-scrollbar {
+  width: 6px;
+}
+
+#pagefind-results .pagefind-ui__results-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#pagefind-results .pagefind-ui__results-area::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}
+
+#pagefind-results .pagefind-ui__results-area::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}

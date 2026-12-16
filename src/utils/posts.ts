@@ -133,3 +133,41 @@ export function countPostTags(posts: BlogPost[], tagMap: Map<string, string>) {
 
   return Object.values(tagCounts).sort((a, b) => b.count - a.count);
 }
+
+export function getRelatedPosts(
+  currentPost: BlogPost,
+  allPosts: BlogPost[],
+  seriesByPostId: Map<string, SeriesEntry>,
+  limit = 3
+): BlogPost[] {
+  const tagSet = new Set(currentPost.data.tags || []);
+  const categoryId = currentPost.data.category;
+  const currentSeriesId = seriesByPostId.get(currentPost.id)?.id;
+
+  return allPosts
+    .filter((candidate) => candidate.id !== currentPost.id)
+    .map((candidate) => {
+      let score = 0;
+
+      for (const tag of candidate.data.tags || []) {
+        if (tagSet.has(tag)) score += 1;
+      }
+
+      if (categoryId && candidate.data.category === categoryId) {
+        score += 1;
+      }
+
+      if (currentSeriesId && seriesByPostId.get(candidate.id)?.id === currentSeriesId) {
+        score += 2;
+      }
+
+      return { post: candidate, score };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf();
+    })
+    .slice(0, limit)
+    .map((item) => item.post);
+}

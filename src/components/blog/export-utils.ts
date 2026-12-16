@@ -28,6 +28,25 @@ export const getFileName = (title: string, ext: string) => {
   return `${safeName.slice(0, MAX_FILENAME_LENGTH)}.${ext}`;
 };
 
+export const formatExportDate = (value: Date | string | undefined): string | undefined => {
+  if (!value) return undefined;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.valueOf())) return undefined;
+  return date.toISOString().split('T')[0];
+};
+
+export const downloadBlob = (blob: Blob, filename: string) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 export const isSafeImageUrl = (url: string): boolean => {
   const value = url.trim();
   if (!value) return false;

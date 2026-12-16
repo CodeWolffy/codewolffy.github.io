@@ -1,0 +1,318 @@
+/* Article prose, code blocks, tables, images and responsive embeds */
+
+.prose {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.prose > *,
+.prose iframe,
+.prose video,
+.prose canvas,
+.prose svg,
+.prose .astro-code,
+.prose pre,
+.prose .table-wrapper {
+  max-width: 100%;
+}
+
+.prose a {
+  overflow-wrap: anywhere;
+}
+
+/* Article content headings scroll offset & compact vertical rhythm */
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  scroll-margin-top: 6rem;
+  margin-top: 1.35em;
+  margin-bottom: 0.55em;
+}
+
+.prose p {
+  line-height: 1.78;
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+.prose hr {
+  margin-top: 1.25em;
+  margin-bottom: 1.25em;
+}
+
+.prose ul,
+.prose ol {
+  margin-top: 0.6em;
+  margin-bottom: 0.6em;
+}
+
+.prose li {
+  line-height: 1.75;
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
+}
+
+.prose blockquote {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+  padding: 0.5rem 1rem;
+}
+
+.prose figure,
+.prose .table-wrapper,
+.prose .callout {
+  margin-top: 0.75em;
+  margin-bottom: 0.75em;
+}
+
+/* 行内代码样式美化 - 移除反引号，添加背景色 */
+.prose code {
+  word-break: break-word;
+}
+
+.prose :not(pre) > code {
+  background-color: var(--muted);
+  padding: 0.2em 0.4em;
+  border-radius: 0.25rem;
+  font-weight: 400;
+  font-size: 0.875em;
+}
+
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after {
+  content: '' !important;
+}
+
+/* ========== 代码块样式（合并单一声明） ========== */
+
+/* Shiki 双主题切换 - 深色模式下使用 --shiki-dark 变量 */
+.dark .astro-code {
+  background-color: var(--shiki-dark-bg) !important;
+}
+
+.dark .astro-code span {
+  color: var(--shiki-dark) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
+.prose pre {
+  position: relative;
+  border-radius: 0.75rem;
+  border: 1px solid var(--code-block-border);
+  background: var(--code-block-bg) !important;
+  padding: 1.25rem 1rem 0.25rem 0;
+  margin: 0.75em 0;
+  overflow-x: hidden;
+  font-size: 0.97rem;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+.prose pre code {
+  display: block;
+  counter-reset: line;
+  background: transparent !important;
+  padding: 0;
+  font-size: inherit;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  --shiki-color-text: var(--code-block-text);
+}
+
+/* 每一行代码 - 添加行号 */
+.prose pre code .line {
+  display: inline-block;
+  width: 100%;
+  padding: 0 0.35rem;
+  position: relative;
+}
+
+.prose pre code .line::before {
+  content: counter(line);
+  counter-increment: line;
+  display: inline-block;
+  width: 2.5rem;
+  margin-right: 0.75rem;
+  margin-left: 0;
+  padding-right: 0.75rem;
+  border-right: 2px solid var(--code-line-border);
+  text-align: right;
+  color: var(--code-line-number);
+  user-select: none;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.prose pre code .line.highlighted {
+  background-color: hsl(220 90% 60% / 0.1);
+}
+
+.dark .prose pre code .line.highlighted {
+  background-color: hsl(220 70% 50% / 0.15);
+}
+
+/* 语言标签显示 */
+.prose pre::before {
+  content: attr(data-language);
+  position: absolute;
+  top: 0.3rem;
+  left: 1rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: lowercase;
+  color: var(--muted-foreground);
+  opacity: 0.8;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.prose pre::-webkit-scrollbar {
+  height: 6px;
+}
+
+.prose pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.prose pre::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+@media (max-width: 1024px) {
+  .prose pre {
+    margin-left: 0;
+    margin-right: 0;
+    max-width: calc(100vw - 2rem);
+  }
+}
+
+/* ========== 视频响应式容器 (16:9，单一权威声明) ========== */
+
+.prose video,
+.prose iframe {
+  border-radius: 0.5rem;
+}
+
+.video-container,
+.video-wrapper {
+  position: relative;
+  width: 100%;
+  padding-bottom: 56.25%;
+  height: 0;
+  margin: 1.5rem 0;
+  border-radius: 0.5rem;
+  /* 允许浏览器全屏按钮正常弹出，避免 overflow:hidden 裁切 */
+  overflow: visible;
+  background: var(--muted);
+  touch-action: manipulation;
+}
+
+.video-container iframe,
+.video-wrapper iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0.5rem;
+  touch-action: auto;
+  pointer-events: auto;
+}
+
+/* ========== 表格容器样式 ========== */
+
+.table-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0.5rem 0;
+  padding: 0;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+}
+
+.table-wrapper table {
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  border-style: none;
+}
+
+.table-wrapper th,
+.table-wrapper td {
+  padding: 0.75rem 1rem;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-left: none;
+  border-top: none;
+  text-align: left;
+  white-space: normal;
+  word-break: break-word;
+  vertical-align: top;
+}
+
+@media (max-width: 640px) {
+  .table-wrapper th,
+  .table-wrapper td {
+    padding: 0.625rem 0.75rem;
+  }
+}
+
+.table-wrapper th:last-child,
+.table-wrapper td:last-child {
+  border-right: none;
+}
+
+.table-wrapper tbody tr:last-child td,
+.table-wrapper tbody tr:last-child th,
+.table-wrapper table > tr:last-child td,
+.table-wrapper table > tr:last-child th {
+  border-bottom: none;
+}
+
+.table-wrapper th {
+  background-color: var(--muted);
+  font-weight: 600;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+
+/* ========== 文章图片与 Medium Zoom ========== */
+
+.prose img {
+  margin: 2rem auto;
+  max-height: 650px;
+  width: auto;
+  max-width: 100%;
+  border-radius: 0.5rem;
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.1),
+    0 2px 4px -2px rgb(0 0 0 / 0.1);
+  cursor: zoom-in;
+}
+
+.medium-zoom-overlay {
+  z-index: 100 !important;
+  background-color: var(--background) !important;
+}
+
+.medium-zoom-image--opened {
+  z-index: 101 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}

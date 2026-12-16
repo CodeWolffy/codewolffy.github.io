@@ -3,28 +3,15 @@ export const prerender = true;
 
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import EmptyState from '@/components/ui/EmptyState.astro';
-import { getCollection } from 'astro:content';
 import { getCategoryPath, getTagPath } from '@/utils/content-paths';
-import { getSiteSettings } from '@/utils/site-settings';
-import {
-  countPostCategories,
-  countPostTags,
-  createTaxonomyNameMap,
-  getPublicBlogPosts,
-} from '@/utils/posts';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
+import { countPostCategories, countPostTags } from '@/utils/posts';
 
-const settings = await getSiteSettings();
+const { settings, posts: allPosts, categoryMap, tagMap } = await getSiteContentSnapshot();
 const taxonomyUi = settings.ui.taxonomy;
-
-const allPosts = await getPublicBlogPosts();
-const categories = await getCollection('categories');
-const tags = await getCollection('tags');
 const pageTitle = taxonomyUi.title;
 
-const categoryMap = createTaxonomyNameMap(categories);
 const sortedCategories = countPostCategories(allPosts, categoryMap);
-
-const tagMap = createTaxonomyNameMap(tags);
 const sortedTags = countPostTags(allPosts, tagMap);
 const popularTags = sortedTags.filter((tag) => tag.count >= 2);
 const displayedTags = popularTags.length > 0 ? popularTags : sortedTags;

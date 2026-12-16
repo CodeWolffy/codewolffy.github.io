@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect, useCallback, useTransition } from 'react';
-import { stringify as stringifyYaml } from 'yaml';
 import {
   Download,
   FileText,
@@ -11,16 +10,16 @@ import {
   CheckCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import FileSaver from 'file-saver';
-import JSZip from 'jszip';
 import {
   EXPORT_HTML_STYLES,
   IMAGE_FETCH_CONCURRENCY,
   createMermaidExportMarkup,
+  downloadBlob,
   escapeHtml,
   fetchImageBlob,
   findMarkdownImages,
   fixIframesOutsideCodeBlocks,
+  formatExportDate,
   getFileName,
   mapWithConcurrency,
   replaceMarkdownImageSources,
@@ -31,12 +30,13 @@ import {
 
 interface ExportButtonProps {
   title: string;
-  content: string;
+  rawUrl?: string;
+  content?: string;
   frontmatter: {
     title: string;
     description?: string;
-    pubDate?: Date;
-    updatedDate?: Date;
+    pubDate?: Date | string;
+    updatedDate?: Date | string;
     category?: string;
     tags?: string[];
     coverImage?: string;
@@ -50,12 +50,19 @@ interface ExportButtonProps {
 type ExportFormat = 'markdown' | 'html' | 'pdf' | 'zip';
 type ToastType = 'error' | 'success';
 
-export function ExportButton({ title, content, frontmatter, className }: ExportButtonProps) {
+export function ExportButton({
+  title,
+  rawUrl,
+  content,
+  frontmatter,
+  className,
+}: ExportButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rawContentCacheRef = useRef<string | null>(content ?? null);
 
   const showToast = useCallback((message: string, type: ToastType = 'error') => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -64,12 +71,17 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
   }, []);
 
   useEffect(() => {
+    rawContentCacheRef.current = content ?? null;
+  }, [content, rawUrl]);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
@@ -84,20 +96,35 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [isOpen]);
+
+  const loadMarkdownSource = useCallback(async () => {
+    if (rawContentCacheRef.current !== null) return rawContentCacheRef.current;
+    if (!rawUrl) return '';
+
+    const response = await fetch(rawUrl);
+    if (!response.ok) {
+      throw new Error(`无法加载文章原文（HTTP ${response.status}）`);
+    }
+    const text = await response.text();
+    rawContentCacheRef.current = text;
+    return text;
+  }, [rawUrl]);
 
   const generateFrontmatter = useCallback(
-    (customCoverImage?: string) => {
+    async (customCoverImage?: string) => {
+      const { stringify: stringifyYaml } = await import('yaml');
       const originalCover = frontmatter.coverImage || frontmatter.heroImage;
       const exportFrontmatter: Record<string, unknown> = {
         title: frontmatter.title,
       };
 
+      const pubDate = formatExportDate(frontmatter.pubDate);
+      const updatedDate = formatExportDate(frontmatter.updatedDate);
+
       if (frontmatter.description) exportFrontmatter.description = frontmatter.description;
-      if (frontmatter.pubDate)
-        exportFrontmatter.pubDate = frontmatter.pubDate.toISOString().split('T')[0];
-      if (frontmatter.updatedDate)
-        exportFrontmatter.updatedDate = frontmatter.updatedDate.toISOString().split('T')[0];
+      if (pubDate) exportFrontmatter.pubDate = pubDate;
+      if (updatedDate) exportFrontmatter.updatedDate = updatedDate;
       if (customCoverImage) exportFrontmatter.coverImage = customCoverImage;
       else if (originalCover && !originalCover.trim().startsWith('data:'))
         exportFrontmatter.coverImage = originalCover;
@@ -116,7 +143,10 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
 
       const metaParts: string[] = [];
       if (frontmatter.pubDate) {
-        metaParts.push(`发布于 ${new Date(frontmatter.pubDate).toLocaleDateString('zh-CN')}`);
+        const pubDate = new Date(frontmatter.pubDate);
+        if (!Number.isNaN(pubDate.valueOf())) {
+          metaParts.push(`发布于 ${pubDate.toLocaleDateString('zh-CN')}`);
+        }
       }
       if (frontmatter.category) metaParts.push(`分类: ${frontmatter.category}`);
       if (frontmatter.tags?.length) metaParts.push(`标签: ${frontmatter.tags.join(', ')}`);
@@ -138,6 +168,7 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
   );
 
   const exportMarkdown = async () => {
+    const sourceContent = await loadMarkdownSource();
     const coverImage = frontmatter.coverImage || frontmatter.heroImage;
     let base64Cover = '';
     if (coverImage) {
@@ -145,7 +176,7 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
       base64Cover = await urlToBase64(coverUrl, true);
     }
 
-    let processedContent = fixIframesOutsideCodeBlocks(restoreMermaidBlocks(content));
+    let processedContent = fixIframesOutsideCodeBlocks(restoreMermaidBlocks(sourceContent));
     const imageMatches = findMarkdownImages(processedContent);
     const processedImages = await mapWithConcurrency(
       imageMatches,
@@ -159,12 +190,12 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
 
     processedContent = replaceMarkdownImageSources(processedContent, processedImages);
 
-    const frontmatterStr = generateFrontmatter();
+    const frontmatterStr = await generateFrontmatter();
     const headerStr = generateMarkdownHeader(base64Cover || undefined, true);
     const fullContent = `${frontmatterStr}\n\n${headerStr}\n\n${processedContent}`;
 
     const blob = new Blob([fullContent], { type: 'text/markdown;charset=utf-8' });
-    FileSaver.saveAs(blob, getFileName(title, 'md'));
+    downloadBlob(blob, getFileName(title, 'md'));
   };
 
   const exportHtml = async () => {
@@ -242,15 +273,19 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
 </html>`;
 
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    FileSaver.saveAs(blob, getFileName(title, 'html'));
+    downloadBlob(blob, getFileName(title, 'html'));
     return sourceFallbacks;
   };
 
   const exportZip = useCallback(async () => {
+    const [{ default: JSZip }, sourceContent] = await Promise.all([
+      import('jszip'),
+      loadMarkdownSource(),
+    ]);
     const zip = new JSZip();
     const assetsFolder = zip.folder('assets');
 
-    let processedContent = fixIframesOutsideCodeBlocks(restoreMermaidBlocks(content));
+    let processedContent = fixIframesOutsideCodeBlocks(restoreMermaidBlocks(sourceContent));
     const imageMatches = findMarkdownImages(processedContent);
     const timestamp = Date.now();
 
@@ -280,8 +315,8 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
     }
 
     const frontmatterStr = coverImageName
-      ? generateFrontmatter(`assets/${coverImageName}`)
-      : generateFrontmatter();
+      ? await generateFrontmatter(`assets/${coverImageName}`)
+      : await generateFrontmatter();
     const headerStr = generateMarkdownHeader(
       coverImageName ? `assets/${coverImageName}` : undefined,
       false
@@ -291,8 +326,8 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
     zip.file('index.md', fullContent);
 
     const contentBlob = await zip.generateAsync({ type: 'blob' });
-    FileSaver.saveAs(contentBlob, getFileName(title, 'zip'));
-  }, [content, frontmatter, generateFrontmatter, generateMarkdownHeader, title]);
+    downloadBlob(contentBlob, getFileName(title, 'zip'));
+  }, [frontmatter, generateFrontmatter, generateMarkdownHeader, loadMarkdownSource, title]);
 
   const handleExport = (format: ExportFormat) => {
     if (isPending) return;
@@ -349,11 +384,14 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
   return (
     <div className={`relative inline-block ${className || ''}`} ref={dropdownRef}>
       <Button
+        type="button"
         variant="outline"
         size="sm"
         className="gap-2 w-full justify-center"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => setIsOpen((prev) => !prev)}
         disabled={isPending}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
       >
         <Download className="h-4 w-4" />
         {isPending ? '处理中...' : '导出'}
@@ -361,10 +399,15 @@ export function ExportButton({ title, content, frontmatter, className }: ExportB
       </Button>
 
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-44 sm:w-56 rounded-lg border border-border bg-background shadow-lg z-50">
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-2 w-44 sm:w-56 rounded-lg border border-border bg-background shadow-lg z-50"
+        >
           {formatOptions.map((option) => (
             <button
               key={option.value}
+              type="button"
+              role="menuitem"
               className="flex w-full items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 text-left text-sm hover:bg-secondary transition-colors first:rounded-t-lg last:rounded-b-lg"
               onClick={() => handleExport(option.value)}
               disabled={isPending}

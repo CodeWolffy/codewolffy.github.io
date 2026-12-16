@@ -98,8 +98,11 @@ import { Button, buttonVariants } from '@/components/ui/button';
     </div>
 
     <script>
-      const backBtn = document.getElementById('go-back-btn');
-      if (backBtn) {
+      const setupBackButton = () => {
+        const backBtn = document.getElementById('go-back-btn');
+        if (!backBtn || backBtn.dataset.backBound === 'true') return;
+        backBtn.dataset.backBound = 'true';
+
         backBtn.addEventListener('click', () => {
           let referrerIsSameOrigin: boolean;
           try {
@@ -117,7 +120,10 @@ import { Button, buttonVariants } from '@/components/ui/button';
 
           window.location.assign('/');
         });
-      }
+      };
+
+      setupBackButton();
+      document.addEventListener('astro:page-load', setupBackButton);
     </script>
   </div>
 </BaseLayout>

@@ -1,14 +1,11 @@
 ---
 import { ClientRouter } from 'astro:transitions'; // Using ClientRouter for ViewTransitions in modern Astro
-import { getCollection } from 'astro:content';
 import { Header } from '@/components/layout/Header';
 import { FloatingMusicPlayer } from '@/components/music/FloatingMusicPlayer';
 import ScrollToTop from '@/components/ui/ScrollToTop.astro';
 import { getIconComponent } from '@/lib/icons';
 import { getSeriesPath } from '@/utils/content-paths';
-import { getMusicTracks } from '@/utils/music-tracks';
-import { createSeriesSummaries, getPublicBlogPostsSorted } from '@/utils/posts';
-import { getSiteSettings } from '@/utils/site-settings';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
 import { getCanonicalUrl, serializeJsonLd } from '@/utils/seo';
 import '@/styles/global.css';
 
@@ -23,9 +20,10 @@ interface Props {
   robots?: string;
   canonical?: boolean;
   preconnectGiscus?: boolean;
+  titleSuffix?: boolean;
 }
 
-const settings = await getSiteSettings();
+const { settings, musicTracks, footerSeries } = await getSiteContentSnapshot();
 
 const {
   title,
@@ -38,7 +36,13 @@ const {
   robots,
   canonical = true,
   preconnectGiscus = false,
+  titleSuffix = true,
 } = Astro.props;
+
+const resolvedTitle =
+  !titleSuffix || title === settings.name || title.endsWith(`| ${settings.name}`)
+    ? title
+    : `${title} | ${settings.name}`;
 
 // 构建完整的 OG 图片 URL
 const ogImage = image
@@ -47,28 +51,10 @@ const ogImage = image
 const canonicalUrl = getCanonicalUrl(Astro.url.pathname, settings.urls.primary);
 const busuanzi = settings.analytics.busuanzi;
 const busuanziClientConfig = serializeJsonLd(busuanzi);
-const socialIconByLabel = {
-  Bilibili: 'bilibili',
-  Douyin: 'douyin',
-  Instagram: 'instagram',
-  GitHub: 'github',
-  Juejin: 'juejin',
-  RSS: 'rss',
-} as const;
-const footerSocials = settings.socials
-  .map((item) => ({
-    ...item,
-    icon: socialIconByLabel[item.label as keyof typeof socialIconByLabel],
-  }))
-  .filter((item): item is typeof item & { icon: string } => Boolean(item.icon));
-const musicTracks = await getMusicTracks();
-const [allSeries, publicPosts] = await Promise.all([
-  getCollection('series'),
-  getPublicBlogPostsSorted(),
-]);
-const footerSeries = createSeriesSummaries(allSeries, publicPosts)
-  .filter((summary) => summary.postCount > 0)
-  .slice(0, 4);
+const footerSocials = settings.socials.map((item) => ({
+  ...item,
+  icon: item.icon || item.label.trim().toLowerCase(),
+}));
 ---
 
 <!doctype html>
@@ -117,7 +103,7 @@ const footerSeries = createSeriesSummaries(allSeries, publicPosts)
       </>
     )}
     <meta name="generator" content={Astro.generator} />
-    <title>{title}</title>
+    <title>{resolvedTitle}</title>
     {settings.verification.google.map((token) => (
       <meta name="google-site-verification" content={token} />
     ))}
@@ -128,7 +114,7 @@ const footerSeries = createSeriesSummaries(allSeries, publicPosts)
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content={type} />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:title" content={title} />
+    <meta property="og:title" content={resolvedTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:site_name" content={settings.name} />
@@ -146,7 +132,7 @@ const footerSeries = createSeriesSummaries(allSeries, publicPosts)
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content={canonicalUrl} />
-    <meta name="twitter:title" content={title} />
+    <meta name="twitter:title" content={resolvedTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
@@ -422,7 +408,7 @@ const footerSeries = createSeriesSummaries(allSeries, publicPosts)
       <!-- 滚动到顶部按钮 -->
       <ScrollToTop />
       {musicTracks.length > 0 && (
-        <FloatingMusicPlayer client:load transition:persist tracks={musicTracks} />
+        <FloatingMusicPlayer client:idle transition:persist tracks={musicTracks} />
       )}
     </div>
   </body>

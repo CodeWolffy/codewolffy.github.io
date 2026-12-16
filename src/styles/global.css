@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import './pagefind.css';
+@import './prose.css';
 
 @source "../..";
 
@@ -28,6 +30,13 @@
   --input: hsl(240 5.9% 90%);
   --ring: hsl(240 5.9% 10%);
   --radius: 0.5rem;
+
+  /* Code block semantic tokens */
+  --code-block-bg: #ecf4fa;
+  --code-block-border: hsl(240 5.9% 90%);
+  --code-block-text: hsl(220 10% 20%);
+  --code-line-number: hsl(215 20% 65%);
+  --code-line-border: hsl(215 15% 85%);
 
   /* Pagefind Theme Variables (Light Mode) */
   --pagefind-ui-scale: 1;
@@ -63,6 +72,13 @@
   --border: hsl(240 3.7% 15.9%);
   --input: hsl(240 3.7% 15.9%);
   --ring: hsl(240 4.9% 83.9%);
+
+  /* Code block semantic tokens (Dark Mode) */
+  --code-block-bg: hsl(225 15% 13%);
+  --code-block-border: hsl(240 3.7% 20%);
+  --code-block-text: hsl(220 10% 85%);
+  --code-line-number: hsl(240 5% 50%);
+  --code-line-border: hsl(240 3.7% 25%);
 
   /* Pagefind Theme Variables (Dark Mode) */
   --pagefind-ui-primary: hsl(0 0% 98%);
@@ -101,24 +117,24 @@
     box-sizing: border-box;
   }
 
-  /* Container 默认水平 padding - 确保移动端两侧边距一致，同时保留页面自身的 max-w-* 宽度 */
+  /* Container 默认水平 padding - 确保移动端两侧边距一致，同时允许工具类按需覆盖 */
   .container {
     width: 100%;
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
+    padding-left: 1rem;
+    padding-right: 1rem;
     box-sizing: border-box;
   }
 
   @media (min-width: 640px) {
     .container {
-      padding-left: 2rem !important;
-      padding-right: 2rem !important;
+      padding-left: 2rem;
+      padding-right: 2rem;
     }
   }
 
   @media (min-width: 1400px) {
     .container:not([class*='max-w-']) {
-      max-width: 1400px !important;
+      max-width: 1400px;
     }
   }
 
@@ -135,15 +151,13 @@
   }
 
   html {
-    overflow-y: scroll;
-    /* Force scrollbar to prevent layout shift */
-    overflow-x: hidden;
-    /* Changed from clip to hidden for better mobile support */
+    /* Use clip without pairing overflow-y: scroll (which forces clip to hidden) */
+    overflow-x: clip;
+    scrollbar-gutter: stable;
     -webkit-overflow-scrolling: touch;
-    /* Enforce native smooth scrolling on iOS */
   }
 
-  /* 自定义滚动条样式 - 更窄更美观 */
+  /* 自定义滚动条样式 */
   ::-webkit-scrollbar {
     width: 8px;
   }
@@ -169,7 +183,7 @@
     background: hsl(240 3.7% 35%);
   }
 
-  /* 侧边栏微型优雅滚动条：平时隐形，悬停时仅显示 4px 细胶囊滑块，轨道完全透明 */
+  /* 侧边栏微型优雅滚动条 */
   .sidebar-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;
@@ -266,758 +280,8 @@
   }
 }
 
-/* Hide pagefind's built-in search input/clear/icon since we use our own input.
-   NOTE: do NOT hide .pagefind-ui__form — in Pagefind UI v1.x the results drawer
-   (.pagefind-ui__drawer) is a direct child of the form, so hiding the form also
-   hides all search results. Only hide the individual controls inside the form. */
-#pagefind-results .pagefind-ui__search-input,
-#pagefind-results .pagefind-ui__search-clear,
-#pagefind-results .pagefind-ui__form::before {
-  display: none !important;
-}
+/* ========== 动效与表面效果 ========== */
 
-/* Collapse the form's own box so it contributes no extra space */
-#pagefind-results .pagefind-ui__form {
-  padding: 0 !important;
-  margin: 0 !important;
-}
-
-#pagefind-results-panel {
-  overscroll-behavior: contain;
-}
-
-/* Style pagefind results in dropdown */
-#pagefind-results .pagefind-ui {
-  width: 100%;
-}
-
-#pagefind-results {
-  overscroll-behavior: contain;
-}
-
-#pagefind-results .pagefind-ui__drawer {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  width: 100%;
-  overscroll-behavior: contain;
-}
-
-#pagefind-results .pagefind-ui__drawer > *:not(.pagefind-ui__results-area) {
-  display: none !important;
-}
-
-#pagefind-results .pagefind-ui__results-area {
-  width: 100%;
-  min-width: 0;
-  flex: none;
-  margin-top: 0;
-  max-height: min(65vh, 32rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-@media (max-width: 767px) {
-  #pagefind-results .pagefind-ui__results-area {
-    max-height: calc(100vh - 8.5rem);
-  }
-}
-
-#pagefind-results .pagefind-ui__results {
-  padding: 0;
-  width: 100%;
-}
-
-#pagefind-results .pagefind-ui__message {
-  height: auto;
-  min-height: 3rem;
-  padding: 0.75rem 0;
-  display: flex;
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-}
-
-#pagefind-results .pagefind-ui__result {
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  margin-bottom: 0.5rem;
-  transition: background-color 0.15s ease;
-}
-
-#pagefind-results .pagefind-ui__result:hover {
-  background: var(--accent);
-}
-
-#pagefind-results .pagefind-ui__result-link {
-  color: var(--foreground);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-#pagefind-results .pagefind-ui__result-link:hover,
-#pagefind-results .pagefind-ui__result-link:focus-visible {
-  text-decoration: underline;
-}
-
-#pagefind-results .pagefind-ui__result-excerpt {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-/* Pagefind nested sub-results styling */
-#pagefind-results .pagefind-ui__result-nested {
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.375rem;
-  margin-top: 0.25rem;
-  transition: background-color 0.15s ease;
-}
-
-#pagefind-results .pagefind-ui__result-nested:hover {
-  background: color-mix(in srgb, var(--accent) 70%, transparent);
-}
-
-/* Pagefind highlight marks - replace harsh neon yellow with theme-aware highlight */
-#pagefind-results mark {
-  background-color: color-mix(in srgb, var(--primary) 14%, transparent);
-  color: var(--primary);
-  font-weight: 600;
-  border-radius: 0.25rem;
-  padding: 0.05rem 0.25rem;
-}
-
-/* Pagefind "Load more results" button & infinite-scroll styling */
-#pagefind-results .pagefind-ui__button {
-  width: 100%;
-  padding: 0.625rem 1rem;
-  margin: 0.5rem 0;
-  border-radius: 0.5rem;
-  border: 1px dashed var(--border);
-  background: color-mix(in srgb, var(--muted) 40%, transparent);
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: center;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-
-#pagefind-results .pagefind-ui__button:hover {
-  background: var(--accent);
-  color: var(--foreground);
-}
-
-#pagefind-results .pagefind-ui__button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-/* Subtle scrollbar for search results */
-#pagefind-results .pagefind-ui__results-area::-webkit-scrollbar {
-  width: 6px;
-}
-
-#pagefind-results .pagefind-ui__results-area::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-#pagefind-results .pagefind-ui__results-area::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 9999px;
-}
-
-#pagefind-results .pagefind-ui__results-area::-webkit-scrollbar-thumb:hover {
-  background: var(--muted-foreground);
-}
-
-/* Prose 代码块样式优化 - 防止溢出 */
-.prose {
-  max-width: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.prose > * {
-  max-width: 100%;
-}
-
-.prose a {
-  overflow-wrap: anywhere;
-}
-
-.prose iframe,
-.prose video,
-.prose canvas,
-.prose svg {
-  max-width: 100%;
-}
-
-.prose .astro-code,
-.prose pre,
-.prose .table-wrapper {
-  max-width: 100%;
-}
-
-/* Article content headings scroll offset */
-.prose h1,
-.prose h2,
-.prose h3,
-.prose h4,
-.prose h5,
-.prose h6 {
-  scroll-margin-top: 6rem;
-}
-
-.prose pre {
-  position: relative;
-  border-radius: 0.75rem;
-  box-sizing: border-box;
-}
-
-.prose code {
-  word-break: break-word;
-}
-
-/* 行内代码样式美化 - 移除反引号，添加背景色 */
-.prose :not(pre) > code {
-  background-color: var(--muted);
-  padding: 0.2em 0.4em;
-  border-radius: 0.25rem;
-  font-weight: 400;
-  font-size: 0.875em;
-}
-
-.prose :not(pre) > code::before,
-.prose :not(pre) > code::after {
-  content: '' !important;
-}
-
-/* 深色模式下的行内代码 */
-.dark .prose :not(pre) > code {
-  background-color: var(--muted);
-}
-
-/* ========== 代码块美化样式 ========== */
-
-/* Shiki 双主题切换 - 深色模式下使用 --shiki-dark 变量 */
-/* 注意: Astro 使用 .astro-code 类而不是 .shiki */
-.dark .astro-code {
-  background-color: var(--shiki-dark-bg) !important;
-}
-
-.dark .astro-code span {
-  color: var(--shiki-dark) !important;
-  font-style: var(--shiki-dark-font-style) !important;
-  font-weight: var(--shiki-dark-font-weight) !important;
-  text-decoration: var(--shiki-dark-text-decoration) !important;
-  /* 重要：不设置 span 的背景色，避免遮挡语言标签 */
-}
-
-/* 代码块容器 - 圆角和边框 */
-.prose pre {
-  position: relative;
-  border-radius: 0.75rem;
-  border: 1px solid hsl(240 5.9% 90%);
-  padding: 1.25rem 1rem 0.25rem 0;
-  margin: 0.75em 0;
-  overflow-x: hidden;
-  font-size: 0.97rem;
-  line-height: 1.5;
-}
-
-/* Continuous vertical line for code blocks */
-/* Continuous vertical line for code blocks - REMOVED to fix horizontal scroll issue */
-/* .prose pre::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: calc(3rem - 1px);
-    width: 1px;
-    background-color: hsl(215 15% 85%);
-    pointer-events: none;
-} */
-/* 
-.dark .prose pre::after {
-    background-color: hsl(240 3.7% 25%);
-} */
-
-.dark .prose pre {
-  border-color: hsl(240 3.7% 20%);
-}
-
-/* 代码块内的 code 元素 */
-.prose pre code {
-  display: block;
-  counter-reset: line;
-  background: transparent !important;
-  padding: 0;
-  font-size: inherit;
-  white-space: pre;
-  word-break: normal;
-  overflow-wrap: normal;
-  overflow-x: auto;
-}
-
-/* 每一行代码 - 添加行号 */
-.prose pre code .line {
-  display: inline-block;
-  width: 100%;
-  padding: 0 0.35rem;
-  /* Reduced padding */
-  position: relative;
-}
-
-.prose pre code .line::before {
-  content: counter(line);
-  counter-increment: line;
-  display: inline-block;
-  width: 2.5rem;
-  /* Increased width for spacing */
-  margin-right: 0.75rem;
-  margin-left: 0;
-  padding-right: 0.75rem;
-  /* Add border right here so it scrolls with the content */
-  border-right: 2px solid hsl(215 15% 85%);
-  text-align: right;
-  /* Align numbers to right */
-  color: hsl(215 20% 65%);
-  /* Darker number color */
-  user-select: none;
-  font-size: 0.85em;
-  opacity: 0.8;
-}
-
-/* 高亮行样式 */
-.prose pre code .line.highlighted {
-  background-color: hsl(220 90% 60% / 0.1);
-}
-
-.dark .prose pre code .line.highlighted {
-  background-color: hsl(220 70% 50% / 0.15);
-}
-
-/* 语言标签显示 */
-.prose pre::before {
-  content: attr(data-language);
-  position: absolute;
-  top: 0.3rem;
-  left: 1rem;
-  font-size: 0.7rem;
-  font-weight: 500;
-  text-transform: lowercase;
-  color: hsl(240 3.8% 56%);
-  opacity: 0.8;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: 0.02em;
-}
-
-/* 亮色模式代码块背景 */
-.prose pre {
-  background: #ecf4fa !important;
-}
-
-/* 深色模式代码块背景 */
-.dark .prose pre {
-  background: hsl(225 15% 13%) !important;
-}
-
-/* 深色模式行号颜色调整 */
-.dark .prose pre code .line::before {
-  color: hsl(240 5% 50%);
-  border-right-color: hsl(240 3.7% 25%);
-}
-
-/* 语法高亮颜色优化 - 浅色模式 */
-.prose pre code {
-  --shiki-color-text: hsl(220 10% 20%);
-}
-
-/* 语法高亮颜色优化 - 深色模式 */
-.dark .prose pre code {
-  --shiki-color-text: hsl(220 10% 85%);
-}
-
-/* 代码块滚动条美化 */
-.prose pre::-webkit-scrollbar {
-  height: 6px;
-}
-
-.prose pre::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.prose pre::-webkit-scrollbar-thumb {
-  background: hsl(240 5.9% 80%);
-  border-radius: 3px;
-}
-
-.dark .prose pre::-webkit-scrollbar-thumb {
-  background: hsl(240 3.7% 30%);
-}
-
-.prose p {
-  line-height: 1.78;
-  margin-top: 0.75em;
-  margin-bottom: 0.75em;
-}
-
-/* 压缩文章各元素间距 */
-.prose h1,
-.prose h2,
-.prose h3,
-.prose h4,
-.prose h5,
-.prose h6 {
-  margin-top: 1.35em;
-  margin-bottom: 0.55em;
-}
-
-.prose hr {
-  margin-top: 1.25em;
-  margin-bottom: 1.25em;
-}
-
-.prose ul,
-.prose ol {
-  margin-top: 0.6em;
-  margin-bottom: 0.6em;
-}
-
-.prose li {
-  line-height: 1.75;
-  margin-top: 0.25em;
-  margin-bottom: 0.25em;
-}
-
-.prose blockquote {
-  margin-top: 0.75em;
-  margin-bottom: 0.75em;
-  padding: 0.5rem 1rem;
-}
-
-.prose figure {
-  margin-top: 0.75em;
-  margin-bottom: 0.75em;
-}
-
-.prose img {
-  margin-top: 1rem;
-  margin-bottom: 1rem;
-}
-
-.prose .table-wrapper {
-  margin-top: 0.75em;
-  margin-bottom: 0.75em;
-}
-
-.prose .callout {
-  margin-top: 0.75em;
-  margin-bottom: 0.75em;
-}
-
-/* 移动端 prose 内容宽度限制 */
-@media (max-width: 1024px) {
-  .prose {
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .prose pre {
-    margin-left: 0;
-    margin-right: 0;
-    max-width: calc(100vw - 2rem);
-  }
-
-  .prose video,
-  .prose iframe {
-    max-width: 100%;
-    /* Remove conflicting !important rules that break the wrapper */
-    /* width: 100%; */
-    /* height: auto; */
-    border-radius: 0.5rem;
-  }
-
-  /* 视频响应式容器 (16:9) - 支持 video-wrapper 和 video-container */
-  .video-container,
-  .video-wrapper {
-    position: relative;
-    width: 100%;
-    padding-bottom: 56.25%;
-    /* 16:9 */
-    height: 0;
-    margin: 1.5rem 0;
-    border-radius: 0.5rem;
-    /* 移除 overflow:hidden 以允许全屏功能正常工作 */
-    overflow: visible;
-    background: var(--muted);
-    /* 确保移动端触摸交互正常 */
-    touch-action: manipulation;
-  }
-
-  .video-container iframe,
-  .video-wrapper iframe {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100% !important;
-    height: 100% !important;
-    border: 0;
-    border-radius: 0.5rem;
-    /* 确保 iframe 可以接收所有触摸事件 */
-    touch-action: auto;
-    pointer-events: auto;
-  }
-}
-
-/* 移除移动端媒体查询限制，使表格样式全局生效 */
-/* .table-wrapper 样式优化 */
-.table-wrapper {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  margin: 0.5rem 0;
-  /* 缩小上下间距 */
-  padding: 0;
-  border-radius: 0.5rem;
-  /* 增加圆角 */
-  border: 1px solid hsl(240 5.9% 90%);
-  /* 最外层边框 */
-  /* overflow: hidden; Removed to allow horizontal scrolling */
-}
-
-.dark .table-wrapper {
-  border-color: hsl(240 3.7% 15.9%);
-}
-
-/* 核心修复：使用 separate 模式精确控制边框，解决圆角和双边框问题 */
-.table-wrapper table {
-  width: max-content;
-  min-width: 100%;
-  max-width: none;
-  margin: 0;
-  border-collapse: separate;
-  /* 关键：分离边框模式 */
-  border-spacing: 0;
-  /* 关键：消除单元格间距 */
-  font-size: 0.875rem;
-  border-style: none;
-}
-
-.table-wrapper th,
-.table-wrapper td {
-  padding: 0.75rem 1rem;
-  /* 只设置右边框和下边框，避免双重边框 */
-  border-right: 1px solid hsl(240 5.9% 90%);
-  border-bottom: 1px solid hsl(240 5.9% 90%);
-  border-left: none;
-  border-top: none;
-  text-align: left;
-  white-space: normal;
-  word-break: break-word;
-  vertical-align: top;
-}
-
-@media (max-width: 640px) {
-  .table-wrapper th,
-  .table-wrapper td {
-    padding: 0.625rem 0.75rem;
-  }
-}
-
-/* 最后一列去掉右边框（由 wrapper 的右边框替代） */
-.table-wrapper th:last-child,
-.table-wrapper td:last-child {
-  border-right: none;
-}
-
-/* 最后一行去掉下边框（由 wrapper 的下边框替代） */
-/* 注意：针对 tbody 的最后一行，保留表头(th)的下边框 */
-.table-wrapper tbody tr:last-child td,
-.table-wrapper tbody tr:last-child th {
-  border-bottom: none;
-}
-
-/* 兼容没有 tbody 的情况（直接在 table 下的 tr） */
-.table-wrapper table > tr:last-child td,
-.table-wrapper table > tr:last-child th {
-  border-bottom: none;
-}
-
-.table-wrapper th {
-  background-color: hsl(240 4.8% 95.9%);
-  /* muted color */
-  font-weight: 600;
-  color: var(--foreground);
-  white-space: nowrap;
-}
-
-.dark .table-wrapper th {
-  background-color: hsl(240 3.7% 15.9%);
-  border-color: hsl(240 3.7% 15.9%);
-}
-
-.dark .table-wrapper td {
-  border-color: hsl(240 3.7% 15.9%);
-}
-
-/* ========== 图片样式优化 ========== */
-
-/* 文章图片限制高度，居中显示 */
-.prose img {
-  margin: 2rem auto;
-  max-height: 650px;
-  width: auto;
-  max-width: 100%;
-  border-radius: 0.5rem;
-  box-shadow:
-    0 4px 6px -1px rgb(0 0 0 / 0.1),
-    0 2px 4px -2px rgb(0 0 0 / 0.1);
-  cursor: zoom-in;
-  /* 提示可点击放大 */
-}
-
-/* Medium Zoom 样式覆盖 - 确保在顶层 */
-.medium-zoom-overlay {
-  z-index: 100 !important;
-  background-color: var(--background) !important;
-  /* 使用主题背景色 */
-}
-
-.medium-zoom-image--opened {
-  z-index: 101 !important;
-  border-radius: 0 !important;
-  /* 放大时移除圆角 */
-  box-shadow: none !important;
-  /* 放大时移除阴影 */
-  margin: 0 !important;
-  /* 放大时重置边距 */
-}
-
-/* ========== 美化动画效果 ========== */
-
-/* 浮动动画 */
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-
-  50% {
-    transform: translateY(-20px);
-  }
-}
-
-.animate-float {
-  animation: float 6s ease-in-out infinite;
-}
-
-/* 渐变文字动画 */
-@keyframes gradient {
-  0% {
-    background-position: 0% 50%;
-  }
-
-  50% {
-    background-position: 100% 50%;
-  }
-
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-.animate-gradient {
-  animation: gradient 4s ease infinite;
-}
-
-/* 卡片悬停发光效果 */
-.card-hover-glow {
-  position: relative;
-  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-}
-
-.card-hover-glow::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  background: linear-gradient(
-    135deg,
-    hsl(220 90% 60% / 0.3),
-    hsl(280 80% 60% / 0.3),
-    hsl(320 80% 60% / 0.3)
-  );
-  opacity: 0;
-  transition: opacity 0.5s ease;
-  z-index: -1;
-  filter: blur(8px);
-}
-
-.card-hover-glow:hover::before {
-  opacity: 1;
-}
-
-/* 时间线脉冲动画 */
-@keyframes pulse-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 40%, transparent);
-  }
-
-  50% {
-    box-shadow: 0 0 0 8px transparent;
-  }
-}
-
-.animate-pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
-/* 头像光环旋转 */
-@keyframes rotate-halo {
-  0% {
-    transform: rotate(0deg);
-  }
-
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-rotate-halo {
-  animation: rotate-halo 8s linear infinite;
-}
-
-/* 渐变边框动画 */
-@keyframes border-gradient {
-  0% {
-    border-color: hsl(220 90% 60%);
-  }
-
-  33% {
-    border-color: hsl(280 80% 60%);
-  }
-
-  66% {
-    border-color: hsl(320 80% 60%);
-  }
-
-  100% {
-    border-color: hsl(220 90% 60%);
-  }
-}
-
-.animate-border-gradient {
-  animation: border-gradient 4s ease infinite;
-}
-
-/* 滑入动画 */
 @keyframes blog-slide-up {
   from {
     opacity: 0.72;
@@ -1031,22 +295,9 @@
 }
 
 .animate-slide-up {
-  /* `both` applies the first keyframe during a delay while keeping initial contrast readable. */
   animation: blog-slide-up 0.18s ease-out both;
 }
 
-/* 技能条填充动画 */
-@keyframes fill-bar {
-  from {
-    width: 0%;
-  }
-}
-
-.animate-fill-bar {
-  animation: fill-bar 1s ease-out forwards;
-}
-
-/* 玻璃态效果 */
 .glass-effect {
   background: color-mix(in srgb, var(--card) 80%, transparent);
   backdrop-filter: blur(12px);
@@ -1057,59 +308,8 @@
   background: color-mix(in srgb, var(--card) 60%, transparent);
 }
 
-/* 渐变文字 */
-.gradient-text {
-  background: linear-gradient(135deg, hsl(220 90% 55%), hsl(280 80% 55%), hsl(320 80% 55%));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-/* 彩色左边框 */
-.border-left-gradient {
-  border-left: 3px solid transparent;
-  border-image: linear-gradient(180deg, hsl(220 90% 60%), hsl(280 80% 60%), hsl(320 80% 60%)) 1;
-}
-
-/* ========== 深色模式渐变优化 ========== */
-
-/* 深色模式下渐变背景更柔和 */
-.dark .bg-primary\/5 {
-  background-color: hsl(220 50% 50% / 0.08);
-}
-
-.dark .bg-primary\/10 {
-  background-color: hsl(220 50% 50% / 0.12);
-}
-
-.dark .bg-purple-500\/5 {
-  background-color: hsl(280 50% 50% / 0.08);
-}
-
-.dark .bg-blue-500\/5 {
-  background-color: hsl(220 60% 50% / 0.08);
-}
-
-/* 深色模式下卡片发光效果增强 */
-.dark .card-hover-glow::before {
-  background: linear-gradient(
-    135deg,
-    hsl(220 70% 50% / 0.25),
-    hsl(280 60% 50% / 0.25),
-    hsl(320 60% 50% / 0.25)
-  );
-}
-
-/* 深色模式下的渐变文字 */
-.dark .gradient-text {
-  background: linear-gradient(135deg, hsl(220 80% 70%), hsl(280 70% 70%), hsl(320 70% 70%));
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
 /* ========== View Transitions 页面过渡动画 ========== */
 
-/* 主内容区域过渡 - 短时长高对比淡入 */
 ::view-transition-old(root) {
   animation: fade-out 0.1s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
@@ -1138,7 +338,6 @@
   }
 }
 
-/* 页面滑入动画 - 用于内容区域 */
 @keyframes blog-page-slide-in {
   from {
     opacity: 0.72;
@@ -1155,40 +354,8 @@
   animation: blog-page-slide-in 0.15s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* ========== 额外实用动画类 ========== */
+/* ========== 音乐播放器唱片封面与布局 ========== */
 
-/* 慢速弹跳 */
-@keyframes bounce-slow {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-.animate-bounce-slow {
-  animation: bounce-slow 2s ease-in-out infinite;
-}
-
-/* 慢速旋转 */
-@keyframes spin-slow {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin-slow {
-  animation: spin-slow 20s linear infinite;
-}
-
-/* 音乐播放器唱片封面 */
 @keyframes music-record-spin {
   from {
     transform: rotate(0deg);
@@ -1294,162 +461,6 @@
   transition: none !important;
 }
 
-/* 闪烁高亮 */
-@keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.animate-shimmer {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--primary) 10%, transparent) 50%,
-    transparent 100%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 2s ease-in-out infinite;
-}
-
-/* 呼吸效果 */
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.8;
-  }
-
-  50% {
-    transform: scale(1.05);
-    opacity: 1;
-  }
-}
-
-.animate-breathe {
-  animation: breathe 3s ease-in-out infinite;
-}
-
-/* 打字机动画 */
-@keyframes typewriter {
-  from {
-    max-width: 0;
-  }
-
-  to {
-    max-width: 100%;
-  }
-}
-
-@keyframes blink-caret {
-  0%,
-  100% {
-    border-color: var(--primary);
-  }
-
-  50% {
-    border-color: transparent;
-  }
-}
-
-/* 打字机容器 - 用于居中显示 */
-.typewriter-container {
-  display: flex;
-  justify-content: center;
-}
-
-.typewriter {
-  display: inline-block;
-  overflow: hidden;
-  white-space: nowrap;
-  border-right: 2px solid var(--primary);
-  max-width: 0;
-  animation:
-    typewriter 2.5s ease-out forwards,
-    blink-caret 0.75s step-end infinite;
-}
-
-/* 抖动效果 - 用于错误提示 */
-@keyframes shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  10%,
-  30%,
-  50%,
-  70%,
-  90% {
-    transform: translateX(-4px);
-  }
-
-  20%,
-  40%,
-  60%,
-  80% {
-    transform: translateX(4px);
-  }
-}
-
-.animate-shake {
-  animation: shake 0.5s ease-in-out;
-}
-
-/* 淡入上滑 - 用于列表项 */
-@keyframes fade-in-up {
-  from {
-    opacity: 0.72;
-    transform: translateY(8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in-up {
-  animation: fade-in-up 0.18s ease-out both;
-}
-
-/* 渐进延迟动画 - 用于列表 */
-.stagger-animation > *:nth-child(1) {
-  animation-delay: 0ms;
-}
-
-.stagger-animation > *:nth-child(2) {
-  animation-delay: 20ms;
-}
-
-.stagger-animation > *:nth-child(3) {
-  animation-delay: 40ms;
-}
-
-.stagger-animation > *:nth-child(4) {
-  animation-delay: 60ms;
-}
-
-.stagger-animation > *:nth-child(5) {
-  animation-delay: 80ms;
-}
-
-.stagger-animation > *:nth-child(6) {
-  animation-delay: 100ms;
-}
-
-.stagger-animation > *:nth-child(7) {
-  animation-delay: 120ms;
-}
-
-.stagger-animation > *:nth-child(8) {
-  animation-delay: 140ms;
-}
-
 /* ========== 减少动画偏好支持 ========== */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1460,10 +471,7 @@
     transition-duration: 0.01ms !important;
   }
 
-  /* Reveal content immediately when motion is reduced. These elements must
-     never depend on a completed animation to become visible. */
   .animate-slide-up,
-  .animate-fade-in-up,
   .page-enter {
     opacity: 1 !important;
     transform: none !important;
@@ -1480,7 +488,7 @@
   }
 }
 
-/* Print styles */
+/* ========== Print styles ========== */
 @media print {
   header,
   footer,
@@ -1490,7 +498,8 @@
   button,
   .no-print,
   #comments-container,
-  .share-buttons {
+  .share-buttons,
+  .music-player-shell {
     display: none !important;
   }
 
@@ -1503,7 +512,6 @@
     max-width: 100% !important;
   }
 
-  /* 标题分页控制 - 避免标题在页面底部单独出现 */
   .prose h1,
   .prose h2,
   .prose h3,
@@ -1512,20 +520,17 @@
     break-after: avoid;
   }
 
-  /* 代码块不分页 */
   .prose pre {
     page-break-inside: avoid;
     break-inside: avoid;
   }
 
-  /* 图片不分页 */
   .prose img {
     page-break-inside: avoid;
     break-inside: avoid;
     max-height: 400px !important;
   }
 
-  /* 链接显示完整 URL */
   .prose a[href^='http']::after {
     content: ' (' attr(href) ')';
     font-size: 0.75em;
@@ -1533,8 +538,6 @@
     word-break: break-all;
   }
 
-  /* 隐藏装饰性元素 */
-  .animate-float,
   .animate-pulse,
   .bg-primary\/10 {
     display: none !important;

@@ -198,6 +198,7 @@ const site = defineCollection({
         z.object({
           label: z.string(),
           href: z.string(),
+          icon: z.string().optional(),
         })
       )
       .default([]),

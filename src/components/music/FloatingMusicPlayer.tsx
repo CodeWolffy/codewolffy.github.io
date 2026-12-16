@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -28,40 +27,31 @@ import {
 import { cn } from '@/lib/utils';
 import { getFallbackMetadata } from '@/lib/mp3-metadata';
 import { RecordCover } from './RecordCover';
+import { PlayerLyrics } from './PlayerLyrics';
+import { PlayerPlaylist } from './PlayerPlaylist';
 import { useTrackMetadata } from './use-track-metadata';
 import { usePlayerFocus } from './use-player-focus';
+import { usePlayerDrag } from './use-player-drag';
 import {
   DEFAULT_VOLUME,
   MUSIC_VOLUME_STORAGE_KEY,
   PLAYBACK_STATE_PERSIST_INTERVAL_MS,
-  PLAYER_DRAG_THRESHOLD,
   VOLUME_PERSIST_DEBOUNCE_MS,
-  applyPlayerAnchorStyle,
-  capturePointer,
-  clampPlayerAnchor,
-  clampPlayerPosition,
   clampVolume,
-  clearPlayerAnchorStyle,
   formatTime,
-  getActiveLyricIndex,
   getPlaybackTime,
-  getPlayerAnchorFromPosition,
   getPlayerAnchorStyle,
   getPlayerSurfaceStyle,
   isPointerInsidePlayer,
-  isSameAnchor,
   persistPlaybackState,
-  persistPlayerAnchor,
   persistQuietMode,
   readStoredPlaybackState,
   readStoredPlayerAnchor,
   readStoredQuietMode,
   readStoredVolume,
-  resetPlayerDragStyle,
   restorePlaybackState,
   resolveAudioSrc,
   type PlayMode,
-  type PlayerDragState,
   type PlayerTransitionAnchor,
 } from './player-utils';
 
@@ -105,10 +95,7 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
   const progressTrackRef = useRef<HTMLDivElement>(null);
   const volumeBtnRef = useRef<HTMLButtonElement>(null);
   const volumePanelRef = useRef<HTMLDivElement>(null);
-  const activeTrackItemRef = useRef<HTMLButtonElement>(null);
   const isSeekingRef = useRef(false);
-  const dragStateRef = useRef<PlayerDragState | null>(null);
-  const suppressPlayerClickRef = useRef(false);
   const pendingSeekTimeRef = useRef<number | null>(null);
   const lastLoadedAudioRef = useRef<string | null>(null);
   const lastPersistTimeRef = useRef<number>(0);
@@ -132,7 +119,8 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
     getServerMobileSnapshot
   );
 
-  const currentTrack = tracks[currentIndex];
+  const safeIndex = tracks.length > 0 && currentIndex >= tracks.length ? 0 : currentIndex;
+  const currentTrack = tracks[safeIndex];
   const currentAudio = currentTrack?.audio;
   const { metadataByAudio, metadataLoading, retryMetadata } = useTrackMetadata(
     currentAudio,
@@ -151,11 +139,7 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
   const displayAlbum = currentMetadata?.album;
   const displayCover = currentMetadata?.coverUrl;
   const syncedLyrics = currentMetadata?.syncedLyrics ?? [];
-  const activeLyricIndex =
-    syncedLyrics.length > 0 ? getActiveLyricIndex(syncedLyrics, progress) : -1;
-  const activeLyric = activeLyricIndex >= 0 ? syncedLyrics[activeLyricIndex] : undefined;
-  const previousLyric = activeLyricIndex > 0 ? syncedLyrics[activeLyricIndex - 1] : undefined;
-  const nextLyric = activeLyricIndex >= 0 ? syncedLyrics[activeLyricIndex + 1] : syncedLyrics[0];
+
   const playlistItems = useMemo(
     () =>
       tracks.map((track) => {
@@ -188,30 +172,28 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
     setIsRestored(true);
   }, [isRestored, tracks]);
 
-  const commitPlayerAnchor = useCallback(
-    (nextAnchor: PlayerTransitionAnchor, player = playerRef.current) => {
-      if (player && (isCollapsed || !isMobile)) applyPlayerAnchorStyle(player, nextAnchor);
-      persistPlayerAnchor(nextAnchor);
-
-      setPlayerAnchor((anchor) =>
-        anchor && isSameAnchor(anchor, nextAnchor) ? anchor : nextAnchor
-      );
-    },
-    [isCollapsed, isMobile]
-  );
-
   const setCollapsedWithAnchor = useCallback((nextCollapsed: boolean) => {
     setIsCollapsed(nextCollapsed);
-
     if (nextCollapsed) {
       setIsPlaylistOpen(false);
       setIsVolumeOpen(false);
     }
   }, []);
 
-  if (currentIndex >= tracks.length && tracks.length > 0) {
-    setCurrentIndex(0);
-  }
+  const {
+    handlePlayerPointerDown,
+    handlePlayerPointerMove,
+    handlePlayerPointerEnd,
+    consumeSuppressedClick,
+  } = usePlayerDrag({
+    playerRef,
+    playerSurfaceRef,
+    capsuleRef,
+    isCollapsed,
+    isMobile,
+    playerAnchor,
+    setPlayerAnchor,
+  });
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -311,7 +293,6 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
         typeof event.composedPath === 'function' ? event.composedPath() : undefined;
 
       if (!isPointerInsidePlayer(surface, target, composedPath)) {
-        // The modal backdrop handles its own click; desktop clicks retain their normal action.
         if (!isMobile) setCollapsedWithAnchor(true);
         return;
       }
@@ -329,37 +310,6 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
       document.removeEventListener('pointerdown', handleDocumentPointerDown, { capture: true });
   }, [isCollapsed, setCollapsedWithAnchor, isMobile]);
 
-  useLayoutEffect(() => {
-    const player = playerRef.current;
-    const surface = playerSurfaceRef.current;
-    if (!player || !surface) return;
-
-    const positionPlayer = () => {
-      if (isMobile && !isCollapsed) {
-        clearPlayerAnchorStyle(player);
-        return;
-      }
-      const { width, height } = surface.getBoundingClientRect();
-      const preferredAnchor: PlayerTransitionAnchor = playerAnchor ?? {
-        horizontal: { edge: 'right', offset: window.innerWidth >= 768 ? 24 : 16 },
-        vertical: { edge: 'bottom', offset: 96 },
-      };
-      // Clamp both the default and dragged positions, without overwriting the user's saved anchor.
-      applyPlayerAnchorStyle(player, clampPlayerAnchor(preferredAnchor, width, height));
-    };
-
-    positionPlayer();
-    const observer = new ResizeObserver(positionPlayer);
-    observer.observe(surface);
-    window.addEventListener('resize', positionPlayer);
-    window.visualViewport?.addEventListener('resize', positionPlayer);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', positionPlayer);
-      window.visualViewport?.removeEventListener('resize', positionPlayer);
-    };
-  }, [isMobile, isCollapsed, playerAnchor]);
-
   const closePlayer = useCallback(() => setCollapsedWithAnchor(true), [setCollapsedWithAnchor]);
   const toggleQuietMode = useCallback(() => {
     setIsQuietMode((prev) => {
@@ -368,6 +318,7 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
       return next;
     });
   }, []);
+
   usePlayerFocus({
     isOpen: !isCollapsed,
     isModal: isMobile,
@@ -376,20 +327,8 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
     onClose: closePlayer,
   });
 
-  useEffect(() => {
-    if (isPlaylistOpen) {
-      activeTrackItemRef.current?.scrollIntoView({
-        block: 'nearest',
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 'instant'
-          : 'smooth',
-      });
-    }
-  }, [isPlaylistOpen, currentIndex]);
-
   const hasMultipleTracks = tracks.length > 1;
   const progressPercent = duration > 0 ? Math.min(100, (progress / duration) * 100) : 0;
-  const hasLyrics = syncedLyrics.length > 0 || Boolean(currentMetadata?.lyrics);
   const volumePercent = Math.round(volume * 100);
   const VolumeIcon = volume === 0 ? VolumeX : Volume2;
   const activePlayMode =
@@ -405,7 +344,7 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
     persistPlaybackState({
       audio: nextTrack.audio,
       currentTime:
-        index === currentIndex
+        index === safeIndex
           ? Math.round(getPlaybackTime(audioRef.current, pendingSeekTimeRef.current, progress))
           : 0,
       playMode,
@@ -655,34 +594,19 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
       handleSeek(progress - smallStep);
-      return;
-    }
-
-    if (event.key === 'ArrowRight') {
+    } else if (event.key === 'ArrowRight') {
       event.preventDefault();
       handleSeek(progress + smallStep);
-      return;
-    }
-
-    if (event.key === 'PageDown') {
+    } else if (event.key === 'PageDown') {
       event.preventDefault();
       handleSeek(progress - largeStep);
-      return;
-    }
-
-    if (event.key === 'PageUp') {
+    } else if (event.key === 'PageUp') {
       event.preventDefault();
       handleSeek(progress + largeStep);
-      return;
-    }
-
-    if (event.key === 'Home') {
+    } else if (event.key === 'Home') {
       event.preventDefault();
       handleSeek(0);
-      return;
-    }
-
-    if (event.key === 'End') {
+    } else if (event.key === 'End') {
       event.preventDefault();
       handleSeek(duration);
     }
@@ -692,118 +616,8 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
     setVolume(clampVolume(value));
   };
 
-  const handlePlayerPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    const player = playerSurfaceRef.current;
-    if (!player || !isCollapsed || !event.isPrimary || event.button !== 0) return;
-
-    // Capture on the button immediately: fast movement must not lose the pointer,
-    // while a stationary click must still target the capsule button.
-    capturePointer(capsuleRef.current ?? event.currentTarget, event.pointerId);
-
-    const { width, height, left, top } = player.getBoundingClientRect();
-
-    dragStateRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      originX: left,
-      originY: top,
-      width,
-      height,
-      visualX: left,
-      visualY: top,
-      frameId: null,
-      moved: false,
-    };
-  };
-
-  const handlePlayerPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const dragState = dragStateRef.current;
-    const player = playerSurfaceRef.current;
-    if (!dragState || dragState.pointerId !== event.pointerId || !player) return;
-
-    const deltaX = event.clientX - dragState.startX;
-    const deltaY = event.clientY - dragState.startY;
-    const moved = dragState.moved || Math.hypot(deltaX, deltaY) > PLAYER_DRAG_THRESHOLD;
-
-    if (!moved) return;
-
-    if (!dragState.moved) capturePointer(event.currentTarget, event.pointerId);
-
-    dragState.moved = true;
-    suppressPlayerClickRef.current = true;
-    event.preventDefault();
-
-    const nextPosition = clampPlayerPosition(
-      {
-        x: dragState.originX + deltaX,
-        y: dragState.originY + deltaY,
-      },
-      dragState.width,
-      dragState.height
-    );
-
-    dragState.visualX = nextPosition.x;
-    dragState.visualY = nextPosition.y;
-
-    if (dragState.frameId !== null) return;
-
-    player.dataset.dragging = 'true';
-    player.style.willChange = 'transform';
-    dragState.frameId = window.requestAnimationFrame(() => {
-      dragState.frameId = null;
-      player.style.transform = `translate3d(${dragState.visualX - dragState.originX}px, ${
-        dragState.visualY - dragState.originY
-      }px, 0)`;
-    });
-  };
-
-  const handlePlayerPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
-    const dragState = dragStateRef.current;
-    const surface = playerSurfaceRef.current;
-    const player = playerRef.current;
-    if (!dragState || dragState.pointerId !== event.pointerId || !surface || !player) return;
-
-    dragStateRef.current = null;
-    if (dragState.frameId !== null) {
-      window.cancelAnimationFrame(dragState.frameId);
-    }
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    if (capsuleRef.current?.hasPointerCapture(event.pointerId)) {
-      capsuleRef.current.releasePointerCapture(event.pointerId);
-    }
-
-    if (dragState.moved) {
-      const nextPosition = clampPlayerPosition(
-        { x: dragState.visualX, y: dragState.visualY },
-        dragState.width,
-        dragState.height
-      );
-      const nextAnchor = getPlayerAnchorFromPosition(
-        nextPosition,
-        dragState.width,
-        dragState.height
-      );
-      resetPlayerDragStyle(surface);
-      commitPlayerAnchor(nextAnchor, player);
-
-      window.setTimeout(() => {
-        suppressPlayerClickRef.current = false;
-      }, 0);
-      return;
-    }
-
-    resetPlayerDragStyle(surface);
-  };
-
   const handleCapsuleClick = () => {
-    if (suppressPlayerClickRef.current) {
-      suppressPlayerClickRef.current = false;
-      return;
-    }
-
+    if (consumeSuppressedClick()) return;
     setCollapsedWithAnchor(false);
   };
 
@@ -1080,101 +894,20 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
               </div>
 
               <div className="min-h-0 max-h-72 overflow-y-auto overscroll-contain">
-                {hasLyrics && (
-                  <div className="mt-3 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-center">
-                    {syncedLyrics.length > 0 ? (
-                      <div className="space-y-1" aria-live="polite">
-                        {previousLyric ? (
-                          <button
-                            type="button"
-                            onClick={() => handleSeek(previousLyric.time)}
-                            className="line-clamp-1 min-h-5 w-full cursor-pointer text-center text-xs leading-relaxed text-muted-foreground transition-colors hover:text-foreground"
-                            title={`跳转到：${previousLyric.text}`}
-                          >
-                            {previousLyric.text}
-                          </button>
-                        ) : (
-                          <p className="line-clamp-1 min-h-5 text-xs leading-relaxed text-muted-foreground select-none">
-                            &nbsp;
-                          </p>
-                        )}
-                        <p className="line-clamp-1 min-h-6 text-sm font-medium leading-relaxed text-foreground">
-                          {activeLyric?.text ||
-                            (syncedLyrics.length > 0 ? '♪ 前奏中 ♪' : '等待歌词')}
-                        </p>
-                        {nextLyric ? (
-                          <button
-                            type="button"
-                            onClick={() => handleSeek(nextLyric.time)}
-                            className="line-clamp-1 min-h-5 w-full cursor-pointer text-center text-xs leading-relaxed text-muted-foreground transition-colors hover:text-foreground"
-                            title={`跳转到：${nextLyric.text}`}
-                          >
-                            {nextLyric.text}
-                          </button>
-                        ) : (
-                          <p className="line-clamp-1 min-h-5 text-xs leading-relaxed text-muted-foreground select-none">
-                            &nbsp;
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
-                        {currentMetadata?.lyrics}
-                      </p>
-                    )}
-                  </div>
-                )}
+                <PlayerLyrics
+                  syncedLyrics={syncedLyrics}
+                  plainLyrics={currentMetadata?.lyrics}
+                  progress={progress}
+                  onSeek={handleSeek}
+                />
 
                 {hasMultipleTracks && isPlaylistOpen && (
-                  <div className="mt-3 rounded-xl border border-border/60 bg-background/60 p-2">
-                    <div className="mb-2 flex items-center justify-between px-1 text-[11px] text-muted-foreground">
-                      <span>播放列表</span>
-                      <span>{playlistItems.length} 首</span>
-                    </div>
-                    <div className="space-y-1" data-player-interactive="true">
-                      {playlistItems.map((track, index) => {
-                        const isCurrentTrack = index === currentIndex;
-
-                        return (
-                          <button
-                            key={track.audio}
-                            ref={isCurrentTrack ? activeTrackItemRef : undefined}
-                            type="button"
-                            onClick={() => selectTrack(index)}
-                            className={cn(
-                              'flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent',
-                              isCurrentTrack &&
-                                'bg-primary/10 text-foreground ring-1 ring-primary/20'
-                            )}
-                            aria-current={isCurrentTrack ? 'true' : undefined}
-                          >
-                            <RecordCover
-                              coverUrl={track.coverUrl}
-                              title={track.title}
-                              isPlaying={isCurrentTrack && isPlaying}
-                              className="h-8 w-8 shrink-0 rounded-md ring-1 ring-border/50"
-                              iconClassName="h-4 w-4"
-                              centerClassName="h-1.5 w-1.5"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-xs font-medium text-foreground">
-                                {track.title}
-                              </div>
-                              <div className="truncate text-[11px] text-muted-foreground">
-                                {track.artist}
-                                {track.album ? ` · ${track.album}` : ''}
-                              </div>
-                            </div>
-                            {isCurrentTrack && (
-                              <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">
-                                当前
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <PlayerPlaylist
+                    items={playlistItems}
+                    currentIndex={safeIndex}
+                    isPlaying={isPlaying}
+                    onSelectTrack={(index) => selectTrack(index)}
+                  />
                 )}
               </div>
 
@@ -1225,7 +958,6 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
                   data-player-controls="true"
                   className="mt-2 relative flex items-center justify-between gap-1 select-none"
                 >
-                  {/* 播放模式切换 */}
                   <button
                     type="button"
                     data-player-interactive="true"
@@ -1237,7 +969,6 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
                     <ActivePlayModeIcon className="h-4.5 w-4.5 sm:h-4 sm:w-4" />
                   </button>
 
-                  {/* 核心播放控制：上一首、播放/暂停、下一首 */}
                   <div className="flex items-center gap-1 sm:gap-2">
                     <button
                       type="button"
@@ -1276,7 +1007,6 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
                     </button>
                   </div>
 
-                  {/* 播放列表 */}
                   <button
                     type="button"
                     data-player-interactive="true"

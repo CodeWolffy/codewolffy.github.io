@@ -4,29 +4,19 @@ export const prerender = true;
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import EmptyState from '@/components/ui/EmptyState.astro';
 import { ArchiveNav, type ArchiveNavYear } from '@/components/blog/ArchiveNav';
-import { getCollection, type CollectionEntry } from 'astro:content';
 import { getBlogPostPath, getSeriesPath } from '@/utils/content-paths';
-import { getSiteSettings } from '@/utils/site-settings';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
 import { calculateReadingTime } from '@/utils/reading-time';
-import {
-  createSeriesSummaries,
-  createTaxonomyNameMap,
-  getPostSeries,
-  getPublicBlogPostsSorted,
-} from '@/utils/posts';
 
-const settings = await getSiteSettings();
+const {
+  settings,
+  posts: allPosts,
+  categoryMap,
+  seriesByPostId,
+  seriesSummaries,
+} = await getSiteContentSnapshot();
 const archivesUi = settings.ui.archives;
 
-const allPosts = await getPublicBlogPostsSorted();
-
-const allCategories = await getCollection('categories');
-const categoryMap = createTaxonomyNameMap(allCategories);
-
-type SeriesEntry = CollectionEntry<'series'>;
-
-const allSeries: SeriesEntry[] = await getCollection('series');
-const seriesSummaries = createSeriesSummaries(allSeries, allPosts);
 const seriesPostCounts = new Map(
   seriesSummaries.map((summary) => [summary.series.id, summary.postCount])
 );
@@ -414,7 +404,7 @@ const archiveSummary = [
 
                               {/* 专栏 / 分类胶囊 Badge */}
                               {(() => {
-                                const series = getPostSeries(allSeries, post);
+                                const series = seriesByPostId.get(post.id);
                                 if (series) {
                                   return (
                                     <span class="inline-flex shrink-0 items-center rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-[0.7rem] font-medium text-primary transition-colors group-hover/archive-row:bg-primary/20">

@@ -1,29 +1,20 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getCollection } from 'astro:content';
 import PostCard from '@/components/blog/PostCard.astro';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
-import {
-  createTaxonomyNameMap,
-  getDedupedMainTagLabel,
-  getPostSeriesMap,
-  getPublicBlogPostsSorted,
-} from '@/utils/posts';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
+import { getDedupedMainTagLabel } from '@/utils/posts';
 import { getReadingTimeMinutes } from '@/utils/reading-time';
 import { getTaxonomyDescription, isIndexableTag } from '@/utils/seo';
 
 export const prerender = true;
 
 export async function getStaticPaths() {
-  const allPosts = await getPublicBlogPostsSorted();
-  const allTags = await getCollection('tags');
-  const tagMap = createTaxonomyNameMap(allTags);
+  const { posts: allPosts, tagMap } = await getSiteContentSnapshot();
 
-  // Get unique tags from all posts
   const uniqueTags = [...new Set(allPosts.flatMap((post) => post.data.tags || []))];
 
   return uniqueTags.map((tagId) => {
-    // Filter posts that include this tag string
     const filteredPosts = allPosts.filter((post) => post.data.tags?.includes(tagId));
     const tagName = tagMap.get(tagId) || tagId;
     return {
@@ -34,15 +25,7 @@ export async function getStaticPaths() {
 }
 
 const { posts, tagName } = Astro.props;
-
-const [allCategories, allTags, allSeries] = await Promise.all([
-  getCollection('categories'),
-  getCollection('tags'),
-  getCollection('series'),
-]);
-const categoryMap = createTaxonomyNameMap(allCategories);
-const tagMap = createTaxonomyNameMap(allTags);
-const seriesByPostId = getPostSeriesMap(allSeries);
+const { categoryMap, tagMap, seriesByPostId } = await getSiteContentSnapshot();
 ---
 
 <BaseLayout
@@ -86,6 +69,7 @@ const seriesByPostId = getPostSeriesMap(allSeries);
               <PostCard
                 post={post}
                 index={index}
+                headingTag="h2"
                 seriesLabel={seriesLabel}
                 categoryLabel={categoryLabel}
                 mainTagLabel={mainTagLabel}

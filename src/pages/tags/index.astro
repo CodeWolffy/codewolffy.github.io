@@ -3,18 +3,13 @@ export const prerender = true;
 
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import EmptyState from '@/components/ui/EmptyState.astro';
-import { getCollection } from 'astro:content';
 import { getTagPath } from '@/utils/content-paths';
-import { getSiteSettings } from '@/utils/site-settings';
-import { countPostTags, createTaxonomyNameMap, getPublicBlogPosts } from '@/utils/posts';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
+import { countPostTags } from '@/utils/posts';
 
-const settings = await getSiteSettings();
+const { settings, posts: allPosts, tagMap } = await getSiteContentSnapshot();
 const tagsUi = settings.ui.tags;
 
-const allPosts = await getPublicBlogPosts();
-const allTags = await getCollection('tags');
-
-const tagMap = createTaxonomyNameMap(allTags);
 const sortedTags = countPostTags(allPosts, tagMap);
 const coreTags = sortedTags.filter((tag) => tag.count >= 2);
 const singleTags = sortedTags.filter((tag) => tag.count === 1);

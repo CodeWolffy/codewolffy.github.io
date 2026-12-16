@@ -1,20 +1,15 @@
 ---
 export const prerender = true;
 
-import { getCollection } from 'astro:content';
 import { ArrowRight, BookOpen, Clock3 } from 'lucide-react';
 
 import EmptyState from '@/components/ui/EmptyState.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getSeriesPath } from '@/utils/content-paths';
-import { createSeriesSummaries, getPublicBlogPosts } from '@/utils/posts';
-import { getSiteSettings } from '@/utils/site-settings';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
 
-const settings = await getSiteSettings();
+const { settings, seriesSummaries } = await getSiteContentSnapshot();
 const seriesUi = settings.ui.series;
-const allPosts = await getPublicBlogPosts();
-const allSeries = await getCollection('series');
-const seriesSummaries = createSeriesSummaries(allSeries, allPosts);
 const totalSeriesPosts = seriesSummaries.reduce((total, item) => total + item.postCount, 0);
 
 const statusLabel = {

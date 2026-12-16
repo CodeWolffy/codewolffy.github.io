@@ -86,7 +86,6 @@ const deployTarget = getDeployTarget(process.env.DEPLOY_TARGET);
 const isGitHubPages = deployTarget === 'github';
 const isBuild = process.argv.includes('build');
 const isPreview = process.argv.includes('preview');
-const isDev = process.argv.includes('dev');
 const enableCloudflareAdapter = (isBuild || isPreview) && !isGitHubPages;
 const enableKeystatic = !isGitHubPages;
 const sitemapPolicy = await createSitemapPolicy({
@@ -188,7 +187,6 @@ export default defineConfig({
       dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
     },
     optimizeDeps: {
-      force: isDev,
       include: ['slate-react', 'lodash/debounce', 'lodash/throttle'],
       exclude: [
         '@keystatic/astro',

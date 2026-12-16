@@ -1,9 +1,8 @@
 ---
-import { type CollectionEntry, getCollection, render } from 'astro:content';
+import { type CollectionEntry, render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { TableOfContents } from '@/components/blog/TableOfContents';
 import { Comments } from '@/components/blog/Comments';
-import { CopyCodeButton } from '@/components/blog/CopyCodeButton';
 import { ShareButtons } from '@/components/blog/ShareButtons';
 import { ExportButton } from '@/components/blog/ExportButton';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
@@ -25,35 +24,31 @@ import {
   getSeriesPath,
   getTagPath,
 } from '@/utils/content-paths';
-import {
-  getPostSeries,
-  getSeriesPostNumber,
-  getSeriesPosts,
-  getPublicBlogPosts,
-} from '@/utils/posts';
-import { getSiteSettings } from '@/utils/site-settings';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
+import { getRelatedPosts, getSeriesPostNumber, getSeriesPosts } from '@/utils/posts';
 import { serializeJsonLd } from '@/utils/seo';
 
 export const prerender = true;
 
 export async function getStaticPaths() {
-  const posts = await getPublicBlogPosts();
+  const { posts } = await getSiteContentSnapshot();
   return posts.map((post) => ({
     params: { slug: getBlogPostSlug(post) },
-    props: { post, allPosts: posts },
+    props: { post },
   }));
 }
 
 interface Props {
   post: CollectionEntry<'blog'>;
-  allPosts: CollectionEntry<'blog'>[];
 }
 
-const settings = await getSiteSettings();
-const busuanzi = settings.analytics.busuanzi;
+const { post } = Astro.props;
+const [
+  { settings, posts: sortedPosts, categoryMap, tagMap, seriesByPostId },
+  { Content, headings },
+] = await Promise.all([getSiteContentSnapshot(), render(post)]);
 
-const { post, allPosts } = Astro.props;
-const { Content, headings } = await render(post);
+const busuanzi = settings.analytics.busuanzi;
 
 // 本地开发时编辑链接指向本地 Keystatic，生产环境才使用线上配置
 const postSlug = getBlogPostSlug(post);
@@ -61,78 +56,27 @@ const editUrl = import.meta.env.DEV
   ? `${Astro.url.origin}/keystatic/collection/posts/item/${postSlug}`
   : `${settings.links.keystaticPosts}/${postSlug}`;
 
-// Resolve Category
-const allCategories = await getCollection('categories');
-const categoryMap = new Map(allCategories.map((c) => [c.id, c.data.name]));
 const categoryId = post.data.category;
 const categoryName = categoryId ? categoryMap.get(categoryId) || categoryId : null;
 
-// Resolve Tags
-const allTags = await getCollection('tags');
-const tagMap = new Map(allTags.map((t) => [t.id, t.data.name]));
 const tagIds = post.data.tags || [];
-const tagNames = tagIds.map((tagId) => tagMap.get(tagId) || tagId); // Used for SEO
+const tagNames = tagIds.map((tagId) => tagMap.get(tagId) || tagId);
 
-// Resolve Series
-const allSeries = await getCollection('series');
-const seriesEntry = getPostSeries(allSeries, post);
+const seriesEntry = seriesByPostId.get(post.id);
 const seriesName = seriesEntry?.data.name || null;
 const seriesPostNumber = seriesEntry ? getSeriesPostNumber(seriesEntry, post) : undefined;
 
-// 计算阅读时间（精细化计算：考虑图片、代码、Mermaid等）
-const content = post.body || '';
-const readingTimeResult = calculateReadingTime(content);
-const wordCount = readingTimeResult.wordCount;
-const readingTime = readingTimeResult.minutes;
+const { wordCount, minutes: readingTime } = calculateReadingTime(post.body || '');
 
-// 获取相关文章（智能推荐算法）
-const relatedPosts = allPosts
-  .filter((p) => p.id !== post.id) // 排除当前文章
-  .map((p) => {
-    let score = 0;
-    const pTags = p.data.tags || [];
-    const pCategory = p.data.category;
+const relatedPosts = getRelatedPosts(post, sortedPosts, seriesByPostId, 3);
 
-    // 标签匹配得分：每个共同标签 +1 分
-    const sharedTags = pTags.filter((tag) => tagIds.includes(tag));
-    score += sharedTags.length;
-
-    // 分类匹配得分：同分类 +1 分 (作为辅助加权)
-    if (categoryId && pCategory && categoryId === pCategory) {
-      score += 1;
-    }
-
-    if (seriesEntry && getPostSeries(allSeries, p)?.id === seriesEntry.id) {
-      score += 2;
-    }
-
-    return {
-      post: p,
-      score: score,
-    };
-  })
-  .filter((item) => item.score > 0) // 只保留至少有一点相关性的文章
-  .sort((a, b) => {
-    // 优先按分数降序排序
-    if (b.score !== a.score) {
-      return b.score - a.score;
-    }
-    // 分数相同，按发布时间降序排序（新的在前）
-    return b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf();
-  })
-  .map((item) => item.post)
-  .slice(0, 3);
-
-// 获取上一篇和下一篇文章
-const sortedPosts = [...allPosts].sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-);
+// 获取上一篇和下一篇文章（sortedPosts 已按发布时间倒序）
 const currentIndex = sortedPosts.findIndex((p) => p.id === post.id);
 const chronologicalPrevPost =
   currentIndex < sortedPosts.length - 1 ? sortedPosts[currentIndex + 1] : null;
 const chronologicalNextPost = currentIndex > 0 ? sortedPosts[currentIndex - 1] : null;
 
-const seriesPosts = seriesEntry ? getSeriesPosts(allPosts, seriesEntry) : [];
+const seriesPosts = seriesEntry ? getSeriesPosts(sortedPosts, seriesEntry) : [];
 const seriesIndex = seriesPosts.findIndex((item) => item.id === post.id);
 const prevPost = seriesIndex >= 0 ? seriesPosts[seriesIndex - 1] || null : chronologicalPrevPost;
 const nextPost = seriesIndex >= 0 ? seriesPosts[seriesIndex + 1] || null : chronologicalNextPost;
@@ -185,7 +129,7 @@ const articleImageUrl = new URL(
       image: articleImageUrl,
       keywords: tagNames.join(', '),
       articleSection: seriesName || categoryName || '技术文章',
-      wordCount: wordCount,
+      wordCount,
       timeRequired: `PT${readingTime}M`,
     })}
   />
@@ -339,9 +283,6 @@ const articleImageUrl = new URL(
         />
       </div>
 
-      <!-- 代码复制按钮初始化 -->
-      <CopyCodeButton client:idle />
-
       <!-- 分享与导出按钮 -->
       <div class="mt-6 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-4">
         <ShareButtons
@@ -365,7 +306,7 @@ const articleImageUrl = new URL(
           </a>
           <ExportButton
             title={post.data.title}
-            content={post.body || ''}
+            rawUrl={`/raw/${postSlug}.md`}
             frontmatter={post.data}
             className="flex-1 lg:flex-none"
             client:visible
@@ -520,348 +461,9 @@ const articleImageUrl = new URL(
     </aside>
 
     <script>
-      import { normalizeIframeUrl } from '@/utils/iframe-url';
+      import { installArticleEnhancements } from '@/lib/article-enhancements';
 
-      const isMobileDevice = () =>
-        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-
-      const IFRAME_ALLOW =
-        'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen; presentation';
-      const IFRAME_SANDBOX = 'allow-same-origin allow-scripts allow-popups allow-presentation';
-
-      // 统一设置播放器所需的权限与全屏/沙箱属性
-      const applyIframePermissions = (iframe: Element) => {
-        iframe.setAttribute('allow', IFRAME_ALLOW);
-        iframe.setAttribute('allowfullscreen', 'true');
-        iframe.setAttribute('webkitallowfullscreen', 'true');
-        iframe.setAttribute('mozallowfullscreen', 'true');
-        iframe.setAttribute('sandbox', IFRAME_SANDBOX);
-      };
-
-      // 规范化 src（B 站移动端播放器替换 + 禁用自动播放）
-      const normalizeIframeSrc = (iframe: Element) => {
-        const src = iframe.getAttribute('src') || '';
-        if (src) {
-          iframe.setAttribute('src', normalizeIframeUrl(src, { isMobile: isMobileDevice() }));
-        }
-      };
-
-      let mediumZoomModulePromise: Promise<typeof import('medium-zoom')> | null = null;
-
-      const loadMediumZoom = () => {
-        mediumZoomModulePromise ??= import('medium-zoom');
-        return mediumZoomModulePromise;
-      };
-
-      // Function to initialize zoom and lightbox
-      const initZoom = async () => {
-        const zoomTargets = document.querySelectorAll('.prose img, .cover-image');
-        if (zoomTargets.length === 0) return;
-
-        const { default: mediumZoom } = await loadMediumZoom();
-
-        // Initialize medium-zoom for article images ONLY
-        mediumZoom('.prose img', {
-          margin: 24,
-          background: 'rgba(0,0,0,0.8)',
-          scrollOffset: 0,
-        });
-
-        // Custom Lightbox for Cover Image
-        const coverImage = document.querySelector('.cover-image') as HTMLImageElement;
-        if (coverImage) {
-          // Remove any existing listeners to prevent duplicates on view transitions
-          const newCoverImage = coverImage.cloneNode(true) as HTMLImageElement;
-          if (coverImage.parentNode) {
-            coverImage.parentNode.replaceChild(newCoverImage, coverImage);
-          }
-
-          newCoverImage.addEventListener('click', () => {
-            // Create overlay
-            const overlay = document.createElement('div');
-            overlay.setAttribute('role', 'dialog');
-            overlay.setAttribute('aria-modal', 'true');
-            overlay.setAttribute('aria-label', `文章封面大图：${newCoverImage.alt}`);
-            overlay.tabIndex = -1;
-            overlay.style.cssText = `
-                            position: fixed;
-                            top: 0; left: 0; width: 100vw; height: 100vh;
-                            background: rgba(0,0,0,0.9);
-                            z-index: 99999;
-                            display: flex;
-                            align-items: center;
-                            justify-content: center;
-                            cursor: zoom-out;
-                            opacity: 0;
-                            transition: opacity 0.3s;
-                        `;
-
-            const img = document.createElement('img');
-            img.src = newCoverImage.src;
-            img.style.cssText = `
-                            width: 100%;
-                            height: 100%;
-                            max-width: 95vw;
-                            max-height: 95vh;
-                            object-fit: contain;
-                            box-shadow: 0 0 20px rgba(0,0,0,0.5);
-                            transform: scale(0.9);
-                            transition: transform 0.3s;
-                        `;
-
-            overlay.appendChild(img);
-            document.body.appendChild(overlay);
-
-            // Prevent scrolling on body, but we need to listen for scroll events to close
-            document.body.style.overflow = 'hidden';
-            overlay.focus();
-
-            // Animate in
-            requestAnimationFrame(() => {
-              overlay.style.opacity = '1';
-              img.style.transform = 'scale(1)';
-            });
-
-            // Close logic
-            const close = () => {
-              overlay.style.opacity = '0';
-              img.style.transform = 'scale(0.9)';
-              document.body.style.overflow = ''; // Restore scrolling
-
-              // Remove listeners
-              window.removeEventListener('wheel', onWheel);
-              document.removeEventListener('keydown', onEsc);
-
-              setTimeout(() => {
-                if (overlay.parentNode) overlay.remove();
-                newCoverImage.focus();
-              }, 300);
-            };
-
-            // Scroll to close
-            const onWheel = () => {
-              close();
-            };
-            window.addEventListener('wheel', onWheel, { passive: true });
-
-            overlay.onclick = close;
-
-            // Close on Escape key
-            const onEsc = (e: KeyboardEvent) => {
-              if (e.key === 'Escape') {
-                close();
-              }
-            };
-            document.addEventListener('keydown', onEsc);
-          });
-
-          newCoverImage.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              newCoverImage.click();
-            }
-          });
-        }
-      };
-
-      const runWhenIdle = (task: () => void) => {
-        if ('requestIdleCallback' in window) {
-          window.requestIdleCallback(task, { timeout: 2000 });
-          return;
-        }
-
-        setTimeout(task, 600);
-      };
-
-      const scheduleZoom = () => runWhenIdle(() => void initZoom());
-
-      // Run after initial rendering has settled
-      scheduleZoom();
-
-      // Re-run on View Transitions navigation
-      document.addEventListener('astro:page-load', scheduleZoom);
-
-      // Handle Video Embeds (Responsive + Captions + Disable Autoplay)
-      const initVideos = () => {
-        const iframes = document.querySelectorAll('.prose iframe');
-        iframes.forEach((oldIframe) => {
-          // Check if already processed (支持 rehype 插件的 video-wrapper 和 JS 的 video-container)
-          const parent = oldIframe.parentElement;
-          if (
-            parent &&
-            (parent.classList.contains('video-container') ||
-              parent.classList.contains('video-wrapper'))
-          ) {
-            // 如果是 video-wrapper，需要添加必要的属性确保全屏工作
-            if (parent.classList.contains('video-wrapper')) {
-              parent.classList.add('video-container');
-              applyIframePermissions(oldIframe);
-              normalizeIframeSrc(oldIframe);
-            }
-            return;
-          }
-
-          // Create new Iframe (Cloning/Rebuilding ensures attributes apply correctly from start)
-          const newIframe = document.createElement('iframe');
-
-          // Copy original attributes
-          Array.from(oldIframe.attributes).forEach((attr) => {
-            newIframe.setAttribute(attr.name, attr.value);
-          });
-
-          // Update Src (Autoplay handling + Mobile player)
-          normalizeIframeSrc(newIframe);
-
-          // Enforce Fullscreen & Mobile Attributes
-          applyIframePermissions(newIframe);
-
-          // iOS specific
-          newIframe.setAttribute('playsinline', 'true');
-          newIframe.setAttribute('webkit-playsinline', 'true');
-
-          newIframe.style.width = '100%';
-          newIframe.style.height = '100%';
-          newIframe.style.border = '0';
-          newIframe.style.zIndex = '10'; // Ensure it sits on top for touch events
-          newIframe.style.position = 'absolute'; // Reinforce absolute positioning
-          newIframe.style.top = '0';
-          newIframe.style.left = '0';
-
-          // Create Wrapper
-          const wrapper = document.createElement('figure');
-          wrapper.className = 'my-4';
-
-          const container = document.createElement('div');
-          container.className = 'video-container';
-
-          // Assembly: Wrapper -> Container -> NewIframe
-          container.appendChild(newIframe);
-          wrapper.appendChild(container);
-
-          // Add Caption
-          const title = newIframe.getAttribute('title');
-          if (title) {
-            const caption = document.createElement('figcaption');
-            caption.className = 'text-center text-sm text-muted-foreground mt-2';
-            caption.textContent = title;
-            wrapper.appendChild(caption);
-          }
-
-          // Add Bilibili Link (Mobile Only)
-          const currentSrc = newIframe.getAttribute('src') || '';
-          if (currentSrc.includes('bilibili.com')) {
-            const match = currentSrc.match(/video\/(BV\w+)/) || currentSrc.match(/bvid=(BV\w+)/);
-            const bvid = match ? match[1] : null;
-
-            if (bvid) {
-              // Remove bottom margin from container to make it hug the link
-              container.style.marginBottom = '0';
-              container.style.marginTop = '0'; // Ensure it's tight inside the wrapper
-
-              const link = document.createElement('a');
-              link.href = `https://www.bilibili.com/video/${bvid}`;
-              link.target = '_blank';
-              link.rel = 'noopener noreferrer';
-              link.className =
-                'text-xs text-muted-foreground hover:text-primary transition-colors mt-0.5 block text-right lg:hidden';
-              link.textContent = '📺 去 Bilibili 观看高清原视频 >';
-              wrapper.appendChild(link);
-            }
-          }
-
-          // Replace Old Iframe
-          if (oldIframe.parentNode) {
-            oldIframe.parentNode.replaceChild(wrapper, oldIframe);
-          }
-        });
-      };
-
-      const scheduleVideos = () => runWhenIdle(initVideos);
-
-      // Run after initial rendering and View Transitions have settled
-      scheduleVideos();
-      document.addEventListener('astro:page-load', scheduleVideos);
-
-      let cleanupReadingProgress = () => {};
-      const setupReadingProgress = () => {
-        cleanupReadingProgress();
-        const bar = document.getElementById('article-reading-progress-bar');
-        const prose = document.querySelector('.prose');
-        if (!(bar instanceof HTMLElement)) return;
-
-        let rafId = 0;
-        const updateProgress = () => {
-          rafId = 0;
-          const totalDocScroll = document.documentElement.scrollHeight - window.innerHeight;
-          let ratio: number;
-          if (prose instanceof HTMLElement) {
-            const rect = prose.getBoundingClientRect();
-            const proseTop = window.scrollY + rect.top;
-            const proseBottom = proseTop + rect.height;
-            const scrollable = proseBottom - window.innerHeight - proseTop;
-            if (scrollable > 0) {
-              ratio = (window.scrollY - proseTop) / scrollable;
-            } else {
-              ratio = totalDocScroll > 0 ? window.scrollY / totalDocScroll : 0;
-            }
-          } else {
-            ratio = totalDocScroll > 0 ? window.scrollY / totalDocScroll : 0;
-          }
-          const clamped = Math.min(1, Math.max(0, ratio));
-          bar.style.transform = `scaleX(${clamped})`;
-        };
-
-        const scheduleUpdate = () => {
-          if (rafId) return;
-          rafId = window.requestAnimationFrame(updateProgress);
-        };
-
-        window.addEventListener('scroll', scheduleUpdate, { passive: true });
-        window.addEventListener('resize', scheduleUpdate);
-        updateProgress();
-
-        cleanupReadingProgress = () => {
-          if (rafId) window.cancelAnimationFrame(rafId);
-          window.removeEventListener('scroll', scheduleUpdate);
-          window.removeEventListener('resize', scheduleUpdate);
-        };
-      };
-
-      setupReadingProgress();
-      document.addEventListener('astro:page-load', setupReadingProgress);
-      document.addEventListener('astro:before-swap', () => cleanupReadingProgress());
+      installArticleEnhancements();
     </script>
   </div>
 </BaseLayout>
-
-<style is:global>
-  /* Force Critical Video Styles - 支持 video-wrapper 和 video-container */
-  .video-container,
-  .video-wrapper {
-    position: relative;
-    width: 100%;
-    padding-bottom: 56.25%; /* 16:9 */
-    height: 0;
-    margin: 1.5rem 0;
-    border-radius: 0.5rem;
-    /* 移除 overflow:hidden 以允许全屏功能正常工作 */
-    overflow: visible;
-    background: var(--muted);
-    /* 确保移动端触摸交互正常 */
-    touch-action: manipulation;
-  }
-
-  .video-container iframe,
-  .video-wrapper iframe {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100% !important;
-    height: 100% !important;
-    border: 0;
-    border-radius: 0.5rem;
-    /* 确保 iframe 可以接收所有触摸事件 */
-    touch-action: auto;
-    pointer-events: auto;
-  }
-</style>

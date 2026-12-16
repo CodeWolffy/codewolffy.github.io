@@ -135,7 +135,7 @@ export function ShareButtons({ title, url, description = '' }: ShareButtonsProps
   ];
 
   return (
-    <div className="flex items-center gap-1 flex-wrap">
+    <div className="share-buttons flex items-center gap-1 flex-wrap">
       <span className="text-sm text-muted-foreground mr-0.5">分享:</span>
 
       <Button

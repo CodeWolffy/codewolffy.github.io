@@ -2,21 +2,14 @@
 export const prerender = true;
 
 import type { CollectionEntry } from 'astro:content';
-import { getCollection } from 'astro:content';
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Radio } from 'lucide-react';
 
 import EmptyState from '@/components/ui/EmptyState.astro';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getBlogPostPath } from '@/utils/content-paths';
-import {
-  createSeriesSummaries,
-  getPostActivityDate,
-  getPublicBlogPosts,
-  getSeriesPostNumber,
-  type BlogPost,
-} from '@/utils/posts';
-import { getSiteSettings } from '@/utils/site-settings';
+import { getSiteContentSnapshot } from '@/utils/content-repository';
+import { getPostActivityDate, getSeriesPostNumber, type BlogPost } from '@/utils/posts';
 
 interface Props {
   seriesEntry: CollectionEntry<'series'>;
@@ -25,9 +18,7 @@ interface Props {
 }
 
 export async function getStaticPaths() {
-  const allPosts = await getPublicBlogPosts();
-  const allSeries = await getCollection('series');
-  const summaries = createSeriesSummaries(allSeries, allPosts);
+  const { seriesSummaries: summaries } = await getSiteContentSnapshot();
 
   return summaries.map((summary) => ({
     params: { series: summary.series.id },
@@ -40,7 +31,7 @@ export async function getStaticPaths() {
 }
 
 const { seriesEntry, posts, latestUpdate } = Astro.props as Props;
-const settings = await getSiteSettings();
+const { settings } = await getSiteContentSnapshot();
 const isCompleted = seriesEntry.data.status === 'completed';
 const orderedPostCount = posts.length;
 

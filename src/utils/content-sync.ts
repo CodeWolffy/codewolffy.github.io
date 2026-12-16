@@ -12,7 +12,13 @@ interface ExtractedTaxonomies {
   categories: Set<string>;
 }
 
+interface DefinitionIndex {
+  exactNames: Set<string>;
+  lowerMap: Map<string, { file: string; name: string }>;
+}
+
 const DEFINITION_FILENAME_SAFE_PATTERN = /[\\/:*?"<>|]/g;
+const MARKDOWN_FILE_PATTERN = /\.mdx?$/i;
 
 function logScopedError(scope: string, message: string): void {
   console.error(`[${scope}] ${message}`);
@@ -88,6 +94,70 @@ function extractTagsAndCategories(
   return { tags, categories };
 }
 
+async function collectMarkdownFiles(
+  dir: string,
+  reportError: (message: string) => void
+): Promise<string[]> {
+  try {
+    const dirents = await fs.readdir(dir, { withFileTypes: true });
+    const files: string[] = [];
+
+    for (const dirent of dirents) {
+      const fullPath = path.join(dir, dirent.name);
+      if (dirent.isDirectory()) {
+        files.push(...(await collectMarkdownFiles(fullPath, reportError)));
+      } else if (dirent.isFile() && MARKDOWN_FILE_PATTERN.test(dirent.name)) {
+        files.push(fullPath);
+      }
+    }
+
+    return files;
+  } catch (error) {
+    reportError(`Error reading directory ${dir}: ${formatError(error)}`);
+    return [];
+  }
+}
+
+async function loadDefinitionIndex(
+  dir: string,
+  strict: boolean,
+  reportError: (message: string) => void
+): Promise<DefinitionIndex> {
+  const exactNames = new Set<string>();
+  const lowerMap = new Map<string, { file: string; name: string }>();
+
+  let files: string[];
+  try {
+    files = (await fs.readdir(dir)).filter((file) => file.endsWith('.json'));
+  } catch (error) {
+    const message = `Error reading definition directory ${dir}: ${formatError(error)}`;
+    if (strict) reportError(message);
+    else logScopedError('ContentSync', message);
+    return { exactNames, lowerMap };
+  }
+
+  await Promise.all(
+    files.map(async (file) => {
+      const filePath = path.join(dir, file);
+      try {
+        const content = JSON.parse(await fs.readFile(filePath, 'utf-8')) as { name?: string };
+        if (typeof content.name !== 'string' || !content.name.trim()) return;
+        exactNames.add(content.name);
+        const lower = content.name.toLowerCase();
+        if (!lowerMap.has(lower)) {
+          lowerMap.set(lower, { file, name: content.name });
+        }
+      } catch (error) {
+        const message = `Error reading definition file ${filePath}: ${formatError(error)}`;
+        if (strict) reportError(message);
+        else logScopedError('ContentSync', message);
+      }
+    })
+  );
+
+  return { exactNames, lowerMap };
+}
+
 export async function syncContent(
   rootDir: string,
   options: SyncContentOptions = {}
@@ -110,25 +180,13 @@ export async function syncContent(
     logScopedError('ContentSync', message);
   };
 
-  async function getFiles(dir: string): Promise<string[]> {
-    try {
-      const dirents = await fs.readdir(dir, { withFileTypes: true });
-      return dirents
-        .filter((dirent) => dirent.isFile() && dirent.name.endsWith('.mdx'))
-        .map((dirent) => path.join(dir, dirent.name));
-    } catch (e) {
-      reportError(`Error reading directory ${dir}: ${formatError(e)}`);
-      return [];
-    }
-  }
-
   console.log('[AutoSync] Scanning content...');
 
-  const blogFiles = await getFiles(BLOG_DIR);
+  const blogFiles = await collectMarkdownFiles(BLOG_DIR, reportError);
   const allTags = new Set<string>();
   const allCategories = new Set<string>();
 
-  // 并发读取和处理所有 MDX 文章文件
+  // 并发读取和处理所有 Markdown/MDX 文章文件
   await Promise.all(
     blogFiles.map(async (file) => {
       try {
@@ -142,82 +200,52 @@ export async function syncContent(
     })
   );
 
-  // Helper to check existing files and detect casing mismatches
-  const existsInDir = async (dir: string, tagName: string): Promise<boolean> => {
-    try {
-      const files = await fs.readdir(dir);
-      let caseInsensitiveMatch: { file: string; name: string } | null = null;
-
-      for (const file of files) {
-        if (!file.endsWith('.json')) continue;
-        try {
-          const filePath = path.join(dir, file);
-          const content = JSON.parse(await fs.readFile(filePath, 'utf-8')) as { name?: string };
-
-          // 1. Exact match (case-sensitive) - preferred
-          if (content.name === tagName) return true;
-
-          // 2. Case-insensitive match - record it but keep looking for an exact match
-          if (content.name?.toLowerCase() === tagName.toLowerCase()) {
-            caseInsensitiveMatch = { file, name: content.name ?? file };
-          }
-        } catch (e) {
-          const message = `Error reading definition file ${path.join(dir, file)}: ${formatError(e)}`;
-          if (strict) reportError(message);
-          else logScopedError('ContentSync', message);
-        }
-      }
-
-      if (caseInsensitiveMatch) {
-        console.warn(
-          `[AutoSync] Casing mismatch detected: "${tagName}" in posts does not match existing definition "${caseInsensitiveMatch.name}" (${caseInsensitiveMatch.file}). Skipping creation to avoid duplicates.`
-        );
-      }
-    } catch (e) {
-      const message = `Error reading definition directory ${dir}: ${formatError(e)}`;
-      if (strict) reportError(message);
-      else logScopedError('ContentSync', message);
-    }
-    return false;
-  };
+  // 一次性索引现有定义文件，避免 O(T * F) 重复磁盘读取
+  const [tagIndex, categoryIndex] = await Promise.all([
+    loadDefinitionIndex(TAGS_DIR, strict, reportError),
+    loadDefinitionIndex(CATEGORIES_DIR, strict, reportError),
+  ]);
 
   let changes = 0;
 
-  // Sync Tags
-  for (const tag of allTags) {
-    if (!(await existsInDir(TAGS_DIR, tag))) {
-      const safeFilename = safeDefinitionFilename(tag);
-      const targetPath = path.join(TAGS_DIR, safeFilename);
+  const syncDefinitions = async (
+    kind: 'tag' | 'category',
+    dir: string,
+    values: Set<string>,
+    index: DefinitionIndex
+  ) => {
+    for (const value of values) {
+      if (index.exactNames.has(value)) continue;
 
-      if (checkOnly) {
-        reportError(`Missing tag definition: ${tag} (${path.relative(rootDir, targetPath)})`);
+      const caseMatch = index.lowerMap.get(value.toLowerCase());
+      if (caseMatch) {
+        const message = `[AutoSync] Casing mismatch detected: "${value}" in posts does not match existing ${kind} definition "${caseMatch.name}" (${caseMatch.file}). Skipping creation to avoid duplicates.`;
+        if (checkOnly) {
+          reportError(message);
+        } else {
+          console.warn(message);
+        }
         continue;
       }
 
-      console.log(`[AutoSync] Creating missing tag: ${tag}`);
-      await fs.writeFile(targetPath, JSON.stringify({ name: tag }, null, 2));
-      changes++;
-    }
-  }
-
-  // Sync Categories
-  for (const category of allCategories) {
-    if (!(await existsInDir(CATEGORIES_DIR, category))) {
-      const safeFilename = safeDefinitionFilename(category);
-      const targetPath = path.join(CATEGORIES_DIR, safeFilename);
+      const safeFilename = safeDefinitionFilename(value);
+      const targetPath = path.join(dir, safeFilename);
 
       if (checkOnly) {
-        reportError(
-          `Missing category definition: ${category} (${path.relative(rootDir, targetPath)})`
-        );
+        reportError(`Missing ${kind} definition: ${value} (${path.relative(rootDir, targetPath)})`);
         continue;
       }
 
-      console.log(`[AutoSync] Creating missing category: ${category}`);
-      await fs.writeFile(targetPath, JSON.stringify({ name: category }, null, 2));
+      console.log(`[AutoSync] Creating missing ${kind}: ${value}`);
+      await fs.writeFile(targetPath, JSON.stringify({ name: value }, null, 2));
+      index.exactNames.add(value);
+      index.lowerMap.set(value.toLowerCase(), { file: safeFilename, name: value });
       changes++;
     }
-  }
+  };
+
+  await syncDefinitions('tag', TAGS_DIR, allTags, tagIndex);
+  await syncDefinitions('category', CATEGORIES_DIR, allCategories, categoryIndex);
 
   if (errors.length > 0 && strict) {
     throw new Error(`[ContentSync] Found ${errors.length} content consistency issue(s).`);
@@ -235,21 +263,8 @@ export async function pruneContent(rootDir: string, dryRun = false): Promise<voi
 
   const reportError = (message: string) => logScopedError('ContentCleanup', message);
 
-  async function getMdxFiles(dir: string): Promise<string[]> {
-    try {
-      const dirents = await fs.readdir(dir, { withFileTypes: true });
-      return dirents
-        .filter((dirent) => dirent.isFile() && dirent.name.endsWith('.mdx'))
-        .map((dirent) => path.join(dir, dirent.name));
-    } catch (e) {
-      reportError(`Error reading blog directory ${dir}: ${formatError(e)}`);
-      return [];
-    }
-  }
-
   async function getJsonFiles(dir: string): Promise<string[]> {
     try {
-      // Only process directories if they exist
       try {
         await fs.access(dir);
       } catch {
@@ -267,80 +282,59 @@ export async function pruneContent(rootDir: string, dryRun = false): Promise<voi
 
   console.log('[ContentCleanup] Scanning usage...');
 
-  const blogFiles = await getMdxFiles(BLOG_DIR);
+  const blogFiles = await collectMarkdownFiles(BLOG_DIR, reportError);
   const usedTags = new Set<string>();
   const usedCategories = new Set<string>();
 
-  for (const file of blogFiles) {
-    let content: string;
-
-    try {
-      content = await fs.readFile(file, 'utf-8');
-    } catch (e) {
-      reportError(`Error reading blog file ${file}: ${formatError(e)}`);
-      continue;
-    }
-
-    const { tags, categories } = extractTagsAndCategories(content, file, reportError);
-    tags.forEach((t) => usedTags.add(t));
-    categories.forEach((c) => usedCategories.add(c));
-  }
+  await Promise.all(
+    blogFiles.map(async (file) => {
+      try {
+        const content = await fs.readFile(file, 'utf-8');
+        const { tags, categories } = extractTagsAndCategories(content, file, reportError);
+        tags.forEach((t) => usedTags.add(t));
+        categories.forEach((c) => usedCategories.add(c));
+      } catch (e) {
+        reportError(`Error reading blog file ${file}: ${formatError(e)}`);
+      }
+    })
+  );
 
   // Create lowercase sets for case-insensitive comparison
   const usedTagsLower = new Set([...usedTags].map((t) => t.toLowerCase()));
   const usedCategoriesLower = new Set([...usedCategories].map((c) => c.toLowerCase()));
 
-  // Check Tags
-  const definedTagFiles = await getJsonFiles(TAGS_DIR);
-  for (const file of definedTagFiles) {
-    try {
-      const filePath = path.join(TAGS_DIR, file);
-      const content = JSON.parse(await fs.readFile(filePath, 'utf-8')) as { name?: string };
-      const tagName = content.name;
+  const pruneDir = async (
+    kind: 'tag' | 'category',
+    dir: string,
+    usedExact: Set<string>,
+    usedLower: Set<string>
+  ) => {
+    const definedFiles = await getJsonFiles(dir);
+    for (const file of definedFiles) {
+      try {
+        const filePath = path.join(dir, file);
+        const content = JSON.parse(await fs.readFile(filePath, 'utf-8')) as { name?: string };
+        const name = content.name;
 
-      if (!tagName) continue;
+        if (!name) continue;
 
-      // Check both exact match and case-insensitive match
-      const isUsed = usedTags.has(tagName) || usedTagsLower.has(tagName.toLowerCase());
-
-      if (!isUsed) {
-        if (dryRun) {
-          console.log(`[DryRun] Would delete unused tag: ${tagName} (${file})`);
-        } else {
-          console.log(`[ContentCleanup] Deleting unused tag: ${tagName} (${file})`);
-          await fs.unlink(filePath);
+        const isUsed = usedExact.has(name) || usedLower.has(name.toLowerCase());
+        if (!isUsed) {
+          if (dryRun) {
+            console.log(`[DryRun] Would delete unused ${kind}: ${name} (${file})`);
+          } else {
+            console.log(`[ContentCleanup] Deleting unused ${kind}: ${name} (${file})`);
+            await fs.unlink(filePath);
+          }
         }
+      } catch (e) {
+        reportError(`Error processing ${kind} file ${file}: ${formatError(e)}`);
       }
-    } catch (e) {
-      reportError(`Error processing tag file ${file}: ${formatError(e)}`);
     }
-  }
+  };
 
-  // Check Categories
-  const definedCategoryFiles = await getJsonFiles(CATEGORIES_DIR);
-  for (const file of definedCategoryFiles) {
-    try {
-      const filePath = path.join(CATEGORIES_DIR, file);
-      const content = JSON.parse(await fs.readFile(filePath, 'utf-8')) as { name?: string };
-      const catName = content.name;
-
-      if (!catName) continue;
-
-      // Check both exact match and case-insensitive match
-      const isUsed = usedCategories.has(catName) || usedCategoriesLower.has(catName.toLowerCase());
-
-      if (!isUsed) {
-        if (dryRun) {
-          console.log(`[DryRun] Would delete unused category: ${catName} (${file})`);
-        } else {
-          console.log(`[ContentCleanup] Deleting unused category: ${catName} (${file})`);
-          await fs.unlink(filePath);
-        }
-      }
-    } catch (e) {
-      reportError(`Error processing category file ${file}: ${formatError(e)}`);
-    }
-  }
+  await pruneDir('tag', TAGS_DIR, usedTags, usedTagsLower);
+  await pruneDir('category', CATEGORIES_DIR, usedCategories, usedCategoriesLower);
 
   console.log('[ContentCleanup] Cleanup complete.');
 }

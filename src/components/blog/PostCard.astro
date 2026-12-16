@@ -12,6 +12,8 @@ interface Props {
   index?: number;
   readingTime?: number;
   featured?: boolean;
+  priority?: boolean;
+  headingTag?: 'h2' | 'h3';
 }
 
 const {
@@ -22,7 +24,10 @@ const {
   index = 0,
   readingTime,
   featured = false,
+  priority = featured,
+  headingTag = 'h3',
 } = Astro.props;
+const HeadingTag = headingTag;
 const postPath = getBlogPostPath(post);
 const hasImage = Boolean(post.data.coverImage || post.data.heroImage);
 const imageUrl = post.data.coverImage || post.data.heroImage;
@@ -51,7 +56,8 @@ const animationDelayMs = Math.min(index, 4) * 25;
             alt={post.data.title}
             width={804}
             height={452}
-            loading="lazy"
+            loading={priority ? 'eager' : 'lazy'}
+            fetchpriority={priority ? 'high' : undefined}
             decoding="async"
             class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
@@ -88,14 +94,14 @@ const animationDelayMs = Math.min(index, 4) * 25;
           )}
         </div>
 
-        <h3 class="text-xl sm:text-2xl font-bold tracking-tight group-hover:text-primary transition-colors duration-300">
+        <HeadingTag class="text-xl sm:text-2xl font-bold tracking-tight group-hover:text-primary transition-colors duration-300">
           <a
             href={postPath}
             class="after:absolute after:inset-0 after:z-20 focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2"
           >
             {post.data.title}
           </a>
-        </h3>
+        </HeadingTag>
 
         <p class="text-muted-foreground text-sm leading-relaxed line-clamp-3">
           {post.data.description}
@@ -132,7 +138,8 @@ const animationDelayMs = Math.min(index, 4) * 25;
           alt={post.data.title}
           width={804}
           height={452}
-          loading="lazy"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchpriority={priority ? 'high' : undefined}
           decoding="async"
           class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
@@ -167,14 +174,14 @@ const animationDelayMs = Math.min(index, 4) * 25;
         )}
       </div>
 
-      <h3 class="text-base font-bold leading-snug group-hover:text-primary transition-colors duration-300 line-clamp-2">
+      <HeadingTag class="text-base font-bold leading-snug group-hover:text-primary transition-colors duration-300 line-clamp-2">
         <a
           href={postPath}
           class="after:absolute after:inset-0 after:z-20 focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2"
         >
           {post.data.title}
         </a>
-      </h3>
+      </HeadingTag>
 
       <p class="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
         {post.data.description}
