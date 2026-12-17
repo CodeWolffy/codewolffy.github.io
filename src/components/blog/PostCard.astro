@@ -40,10 +40,10 @@ const animationDelayMs = Math.min(index, 4) * 25;
 <article
   class:list={[
     'group @container relative flex h-full flex-col justify-between rounded-xl border border-border transition-[border-color,background-color,box-shadow] duration-200 animate-slide-up',
-    'shadow-[0_1px_2px_rgba(0,0,0,0.025)] hover:border-foreground/25 hover:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)] dark:shadow-none dark:hover:border-foreground/20 dark:hover:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.5)]',
+    'shadow-[0_1px_2px_rgba(0,0,0,0.025)] hover:border-foreground/25 hover:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] dark:hover:border-primary/35 dark:hover:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.65)]',
     featured
-      ? 'sm:col-span-2 bg-muted/[0.26] hover:bg-muted/[0.38] dark:bg-white/[0.028] dark:hover:bg-white/[0.045] p-5 sm:p-6'
-      : 'bg-card hover:bg-muted/[0.22] dark:bg-white/[0.015] dark:hover:bg-white/[0.035] p-5',
+      ? 'sm:col-span-2 bg-muted/[0.26] hover:bg-muted/[0.38] dark:bg-card dark:hover:bg-secondary/70 p-5 sm:p-6'
+      : 'bg-card hover:bg-muted/[0.22] dark:bg-card dark:hover:bg-secondary/55 p-5',
   ]}
   style={`animation-delay: ${animationDelayMs}ms;`}
 >

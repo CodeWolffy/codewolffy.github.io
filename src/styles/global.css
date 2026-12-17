@@ -53,39 +53,39 @@
 }
 
 .dark {
-  --background: hsl(240 10% 3.9%);
-  --foreground: hsl(0 0% 98%);
-  --card: hsl(240 10% 3.9%);
-  --card-foreground: hsl(0 0% 98%);
-  --popover: hsl(240 10% 3.9%);
-  --popover-foreground: hsl(0 0% 98%);
-  --primary: hsl(0 0% 98%);
-  --primary-foreground: hsl(240 5.9% 10%);
-  --secondary: hsl(240 3.7% 15.9%);
-  --secondary-foreground: hsl(0 0% 98%);
-  --muted: hsl(240 3.7% 15.9%);
-  --muted-foreground: hsl(240 5% 64.9%);
-  --accent: hsl(240 3.7% 15.9%);
-  --accent-foreground: hsl(0 0% 98%);
-  --destructive: hsl(0 62.8% 30.6%);
-  --destructive-foreground: hsl(0 0% 98%);
-  --border: hsl(240 3.7% 15.9%);
-  --input: hsl(240 3.7% 15.9%);
-  --ring: hsl(240 4.9% 83.9%);
+  --background: hsl(220 29% 6%);
+  --foreground: hsl(210 33% 93%);
+  --card: hsl(222 33% 10%);
+  --card-foreground: hsl(210 33% 93%);
+  --popover: hsl(221 34% 12%);
+  --popover-foreground: hsl(210 33% 93%);
+  --primary: hsl(213 94% 68%);
+  --primary-foreground: hsl(220 29% 6%);
+  --secondary: hsl(220 33% 15%);
+  --secondary-foreground: hsl(210 33% 93%);
+  --muted: hsl(220 30% 14%);
+  --muted-foreground: hsl(212 12% 60%);
+  --accent: hsl(220 32% 17%);
+  --accent-foreground: hsl(210 33% 93%);
+  --destructive: hsl(0 72% 51%);
+  --destructive-foreground: hsl(210 33% 96%);
+  --border: hsl(217 24% 20%);
+  --input: hsl(217 24% 20%);
+  --ring: hsl(213 94% 68%);
 
   /* Code block semantic tokens (Dark Mode) */
-  --code-block-bg: hsl(225 15% 13%);
-  --code-block-border: hsl(240 3.7% 20%);
-  --code-block-text: hsl(220 10% 85%);
-  --code-line-number: hsl(240 5% 50%);
-  --code-line-border: hsl(240 3.7% 25%);
+  --code-block-bg: hsl(222 35% 9%);
+  --code-block-border: hsl(217 24% 19%);
+  --code-block-text: hsl(210 28% 88%);
+  --code-line-number: hsl(215 14% 46%);
+  --code-line-border: hsl(217 22% 20%);
 
   /* Pagefind Theme Variables (Dark Mode) */
-  --pagefind-ui-primary: hsl(0 0% 98%);
-  --pagefind-ui-text: hsl(0 0% 98%);
-  --pagefind-ui-background: hsl(240 10% 3.9%);
-  --pagefind-ui-border: hsl(240 3.7% 15.9%);
-  --pagefind-ui-tag: hsl(240 3.7% 15.9%);
+  --pagefind-ui-primary: hsl(213 94% 68%);
+  --pagefind-ui-text: hsl(210 33% 93%);
+  --pagefind-ui-background: hsl(222 33% 10%);
+  --pagefind-ui-border: hsl(217 24% 20%);
+  --pagefind-ui-tag: hsl(220 30% 14%);
 }
 
 @theme inline {
@@ -176,11 +176,11 @@
   }
 
   .dark ::-webkit-scrollbar-thumb {
-    background: hsl(240 3.7% 25%);
+    background: hsl(217 22% 24%);
   }
 
   .dark ::-webkit-scrollbar-thumb:hover {
-    background: hsl(240 3.7% 35%);
+    background: hsl(217 22% 34%);
   }
 
   /* 侧边栏微型优雅滚动条 */
@@ -210,13 +210,13 @@
     background: hsl(240 5.9% 55%);
   }
   .dark .sidebar-scrollbar:hover {
-    scrollbar-color: hsl(240 3.7% 35% / 0.6) transparent;
+    scrollbar-color: hsl(217 22% 32% / 0.65) transparent;
   }
   .dark .sidebar-scrollbar:hover::-webkit-scrollbar-thumb {
-    background: hsl(240 3.7% 35% / 0.7);
+    background: hsl(217 22% 32% / 0.75);
   }
   .dark .sidebar-scrollbar:hover::-webkit-scrollbar-thumb:hover {
-    background: hsl(240 3.7% 50%);
+    background: hsl(217 22% 45%);
   }
 
   /* 完全隐藏滚动条（保留平滑滚动） */
@@ -305,7 +305,9 @@
 }
 
 .dark .glass-effect {
-  background: color-mix(in srgb, var(--card) 60%, transparent);
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  border-color: color-mix(in srgb, var(--border) 75%, transparent);
+  box-shadow: inset 0 1px 0 hsl(210 40% 98% / 0.05);
 }
 
 /* ========== View Transitions 页面过渡动画 ========== */

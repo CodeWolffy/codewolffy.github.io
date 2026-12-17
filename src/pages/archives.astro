@@ -25,6 +25,29 @@ const featuredSeries = seriesSummaries
   .map((summary) => summary.series)
   .slice(0, 3);
 
+// 快捷维度筛选选项：专栏 + 分类
+const seriesFilterOptions = seriesSummaries
+  .filter((summary) => summary.postCount > 0)
+  .map((summary) => ({
+    id: summary.series.id,
+    name: summary.series.data.name,
+    count: summary.postCount,
+  }));
+
+const categoryCounts = new Map<string, number>();
+allPosts.forEach((post) => {
+  if (post.data.category) {
+    categoryCounts.set(post.data.category, (categoryCounts.get(post.data.category) || 0) + 1);
+  }
+});
+const categoryFilterOptions = Array.from(categoryCounts.entries())
+  .map(([slug, count]) => ({
+    slug,
+    name: categoryMap.get(slug) || slug,
+    count,
+  }))
+  .sort((a, b) => b.count - a.count);
+
 const getSeriesStatusLabel = (status: string) =>
   status === 'completed' || status === '已完结' ? '已完结' : '连载中';
 
@@ -52,12 +75,10 @@ allPosts.forEach((post) => {
     totalWordCount += calculateReadingTime(post.body).wordCount;
   }
 });
-const formatWordCountDisplay = (count: number) => {
-  if (count >= 10000) {
-    return `${(count / 10000).toFixed(1)} 万`;
-  }
-  return `${count}`;
-};
+const wordCountDisplay =
+  totalWordCount >= 10000
+    ? { value: (totalWordCount / 10000).toFixed(1), unit: '万' }
+    : { value: `${totalWordCount}`, unit: '' };
 
 // 按年份和月份两级分组
 interface MonthGroup {
@@ -127,9 +148,9 @@ const navYears: ArchiveNavYear[] = groupedPosts.map((yg) => ({
   })),
 }));
 
-const archiveSummary = [
+const archiveSummary: Array<{ value: string; unit?: string; label: string }> = [
   { value: allPosts.length.toString(), label: '篇文章' },
-  { value: formatWordCountDisplay(totalWordCount), label: '全站字数' },
+  { value: wordCountDisplay.value, unit: wordCountDisplay.unit, label: '全站字数' },
   { value: yearRangeLabel, label: '写作跨度' },
   { value: latestDateLabel, label: '最近更新' },
 ];
@@ -157,143 +178,173 @@ const archiveSummary = [
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border/60 pt-3 md:min-w-72 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+            <div class="grid grid-cols-2 gap-x-7 gap-y-3 border-t border-border/60 pt-3 md:min-w-76 md:border-l md:border-t-0 md:pl-6 md:pt-0">
               {archiveSummary.map((item) => (
                 <div class="min-w-0">
-                  <p class="truncate text-xl font-black leading-none tracking-tight text-foreground sm:text-2xl font-mono">
-                    {item.value}
+                  <p class="flex items-baseline truncate text-xl font-black leading-none tracking-tight text-foreground tabular-nums sm:text-2xl">
+                    <span>{item.value}</span>
+                    {item.unit && (
+                      <span class="ml-0.5 text-sm font-semibold text-muted-foreground">
+                        {item.unit}
+                      </span>
+                    )}
                   </p>
-                  <p class="mt-1 text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p class="mt-1.5 text-xs font-medium text-muted-foreground">{item.label}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 移动端快捷年份导航（移动端保留横向紧凑滑块） */}
+        {/* 移动端快捷年份导航 */}
         {allPosts.length > 0 && (
           <nav
             aria-label="移动端归档快速导航"
             class="space-y-2.5 rounded-xl border border-border/70 bg-card/80 p-3 shadow-sm lg:hidden"
           >
-            <div class="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+            <div
+              id="archive-mobile-year-list"
+              class="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none"
+            >
               <span class="shrink-0 text-xs font-semibold text-muted-foreground">跳转年份</span>
               {groupedPosts.map((yearGroup) => (
                 <a
                   href={`#${yearGroup.anchorId}`}
-                  class="shrink-0 rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                  data-mobile-year={yearGroup.year}
+                  class="archive-mobile-year-link shrink-0 rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
                 >
                   {yearGroup.year}
-                  <span class="ml-1 text-muted-foreground font-mono">{yearGroup.posts.length}</span>
+                  <span class="ml-1 font-mono text-muted-foreground">{yearGroup.posts.length}</span>
                 </a>
               ))}
             </div>
           </nav>
         )}
 
-        {/* 交互工具栏：即时标题过滤 + 正倒序切换 + 全部展开/折叠 */}
+        {/* 交互工具栏：即时筛选（内嵌匹配计数，零布局抖动） + 专栏/分类快捷筛选 + 正倒序 + 全部展开/折叠 */}
         {allPosts.length > 0 && (
-          <div class="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-card/80 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-            {/* 即时搜索框 */}
-            <div class="relative flex-1">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <input
-                type="text"
-                id="archive-filter-input"
-                placeholder="在归档中按标题即时筛选..."
-                class="w-full rounded-lg border border-border/70 bg-background/90 py-1.5 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground/60 transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:text-sm"
-              />
-              <button
-                type="button"
-                id="archive-filter-clear"
-                class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground"
-                aria-label="清空筛选"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* 右侧控制按钮 */}
-            <div class="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                id="archive-sort-btn"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                title="切换文章排序方式"
-              >
+          <div class="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-card/80 p-3 shadow-sm">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {/* 即时搜索框（内嵌结果计数徽标，避免上方弹出条造成布局抖动） */}
+              <div class="relative flex-1 min-w-0">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  class="h-3.5 w-3.5 text-primary"
-                  viewBox="0 0 24 24"
+                  class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                   fill="none"
+                  viewBox="0 0 24 24"
                   stroke="currentColor"
                   stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
+                  aria-hidden="true"
                 >
-                  <path d="m3 16 4 4 4-4" />
-                  <path d="M7 20V4" />
-                  <path d="m21 8-4-4-4 4" />
-                  <path d="M17 4v16" />
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
                 </svg>
-                <span id="archive-sort-label">最新在前</span>
-              </button>
+                <input
+                  type="text"
+                  id="archive-filter-input"
+                  placeholder="按标题、专栏或分类即时筛选..."
+                  aria-label="按标题、专栏或分类即时筛选归档文章"
+                  class="w-full rounded-lg border border-border/70 bg-background/90 py-1.5 pl-9 pr-24 text-xs text-foreground placeholder:text-muted-foreground/60 transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:text-sm"
+                />
+                <div class="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+                  <span
+                    id="archive-filter-badge"
+                    aria-live="polite"
+                    class="hidden rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-medium text-primary"
+                  />
+                  <button
+                    type="button"
+                    id="archive-filter-clear"
+                    class="hidden rounded p-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    aria-label="清空筛选条件"
+                    title="清空筛选条件"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
 
-              <button
-                type="button"
-                id="archive-collapse-all-btn"
-                class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                title="展开或折叠所有年份"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-3.5 w-3.5 text-muted-foreground"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
+              {/* 快捷维度筛选 + 控制按钮 */}
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                {(seriesFilterOptions.length > 0 || categoryFilterOptions.length > 0) && (
+                  <select
+                    id="archive-dimension-select"
+                    aria-label="按专栏或分类快捷筛选"
+                    class="max-w-[11rem] truncate rounded-lg border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="">全部专栏 / 分类</option>
+                    {seriesFilterOptions.length > 0 && (
+                      <optgroup label="按专栏筛选">
+                        {seriesFilterOptions.map((series) => (
+                          <option value={`series:${series.id}`}>
+                            {series.name} ({series.count})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {categoryFilterOptions.length > 0 && (
+                      <optgroup label="按分类筛选">
+                        {categoryFilterOptions.map((category) => (
+                          <option value={`category:${category.slug}`}>
+                            {category.name} ({category.count})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                )}
+
+                <button
+                  type="button"
+                  id="archive-sort-btn"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                  title="切换文章排序方式"
                 >
-                  <path d="m7 15 5 5 5-5" />
-                  <path d="m7 9 5-5 5 5" />
-                </svg>
-                <span id="archive-collapse-label">折叠全部</span>
-              </button>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-3.5 w-3.5 text-primary"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m3 16 4 4 4-4" />
+                    <path d="M7 20V4" />
+                    <path d="m21 8-4-4-4 4" />
+                    <path d="M17 4v16" />
+                  </svg>
+                  <span id="archive-sort-label">最新在前</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="archive-collapse-all-btn"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                  title="展开或折叠所有年份"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-3.5 w-3.5 text-muted-foreground"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m7 15 5 5 5-5" />
+                    <path d="m7 9 5-5 5 5" />
+                  </svg>
+                  <span id="archive-collapse-label">折叠全部</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
-
-        {/* 筛选结果提示栏 */}
-        <div
-          id="archive-filter-stats"
-          class="hidden items-center justify-between rounded-lg border border-primary/20 bg-primary/10 px-3.5 py-2 text-xs text-primary"
-        >
-          <span>
-            筛选结果：匹配到{' '}
-            <strong id="archive-filter-count" class="font-bold">
-              0
-            </strong>{' '}
-            篇文章
-          </span>
-          <button
-            type="button"
-            id="archive-reset-filter"
-            class="text-xs font-semibold underline underline-offset-2 hover:opacity-80"
-          >
-            清除筛选
-          </button>
-        </div>
 
         {/* 无文章空状态 */}
         {allPosts.length === 0 ? (
@@ -302,6 +353,7 @@ const archiveSummary = [
           /* 时间轴主体容器 */
           <div
             id="archive-timeline-list"
+            data-total-posts={allPosts.length}
             class="space-y-8 rounded-xl border border-border/70 bg-card/80 p-4 shadow-sm sm:p-6"
           >
             {groupedPosts.map((yearGroup) => (
@@ -316,7 +368,10 @@ const archiveSummary = [
                     <h2 class="border-l-4 border-foreground pl-3 text-2xl font-black tracking-tight text-foreground sm:text-3xl font-mono">
                       {yearGroup.year}
                     </h2>
-                    <span class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-mono font-medium text-muted-foreground">
+                    <span
+                      class="archive-year-count rounded-full bg-muted px-2.5 py-0.5 text-xs font-mono font-medium text-muted-foreground"
+                      data-total-count={yearGroup.posts.length}
+                    >
                       {yearGroup.posts.length} 篇
                     </span>
                   </div>
@@ -326,7 +381,8 @@ const archiveSummary = [
                     type="button"
                     class="archive-year-toggle inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     data-year-target={yearGroup.year}
-                    aria-label={`展开或折叠 ${yearGroup.year} 年文章`}
+                    aria-expanded="true"
+                    aria-label={`折叠 ${yearGroup.year} 年文章`}
                   >
                     <span class="year-toggle-text text-[0.75rem]">折叠</span>
                     <svg
@@ -338,6 +394,7 @@ const archiveSummary = [
                       stroke-width="2"
                       stroke-linecap="round"
                       stroke-linejoin="round"
+                      aria-hidden="true"
                     >
                       <path d="m6 9 6 6 6-6" />
                     </svg>
@@ -360,7 +417,10 @@ const archiveSummary = [
                             {monthGroup.monthLabel}
                           </span>
                         </div>
-                        <span class="font-mono text-[0.7rem] text-muted-foreground/60">
+                        <span
+                          class="archive-month-count font-mono text-[0.7rem] text-muted-foreground/60"
+                          data-total-count={monthGroup.posts.length}
+                        >
                           ({monthGroup.posts.length} 篇)
                         </span>
                         <div class="h-px flex-1 bg-border/40" />
@@ -368,65 +428,89 @@ const archiveSummary = [
 
                       {/* 月份内的文章列表 */}
                       <div class="archive-posts-list pl-1 sm:pl-2">
-                        {monthGroup.posts.map((post, postIndex) => (
-                          <article
-                            class="archive-post-row group/archive-row relative grid grid-cols-[3.75rem_1.25rem_minmax(0,1fr)] gap-2 rounded-lg transition-colors hover:bg-accent/70 sm:grid-cols-[4.5rem_1.5rem_minmax(0,1fr)] sm:gap-3"
-                            data-title={post.data.title.toLowerCase()}
-                            data-category={post.data.category?.toLowerCase() || ''}
-                          >
-                            {/* 日期 */}
-                            <time
-                              datetime={post.data.pubDate.toISOString()}
-                              class="relative z-10 py-2.5 text-right font-mono text-xs text-muted-foreground transition-colors group-hover/archive-row:text-foreground sm:text-sm"
+                        {monthGroup.posts.map((post, postIndex) => {
+                          const series = seriesByPostId.get(post.id);
+                          const categoryName = post.data.category
+                            ? categoryMap.get(post.data.category) || post.data.category
+                            : undefined;
+                          const isSingle = monthGroup.posts.length === 1;
+                          const isFirst = postIndex === 0;
+                          const isLast = postIndex === monthGroup.posts.length - 1;
+                          const lineClass = isSingle
+                            ? 'hidden'
+                            : isFirst
+                              ? 'top-[1.15rem] bottom-0'
+                              : isLast
+                                ? 'top-0 h-[1.15rem]'
+                                : 'top-0 bottom-0';
+
+                          return (
+                            <article
+                              class="archive-post-row group/archive-row relative grid grid-cols-[3.75rem_1.25rem_minmax(0,1fr)] gap-2 rounded-lg transition-colors hover:bg-accent/70 sm:grid-cols-[4.5rem_1.5rem_minmax(0,1fr)] sm:gap-3"
+                              data-title={post.data.title.toLowerCase()}
+                              data-category={(categoryName || '').toLowerCase()}
+                              data-category-slug={post.data.category || ''}
+                              data-series={(series?.data.name || '').toLowerCase()}
+                              data-series-id={series?.id || ''}
                             >
-                              {formatShortDate(post.data.pubDate)}
-                            </time>
+                              {/* 日期 */}
+                              <time
+                                datetime={post.data.pubDate.toISOString()}
+                                class="relative z-10 py-2.5 text-right font-mono text-xs text-muted-foreground transition-colors group-hover/archive-row:text-foreground sm:text-sm"
+                              >
+                                {formatShortDate(post.data.pubDate)}
+                              </time>
 
-                            {/* 时间线与小节点 */}
-                            <div class="relative flex justify-center">
-                              <span
-                                class:list={[
-                                  'absolute top-0 bottom-0 border-l border-dashed border-border/70 transition-colors group-hover/archive-row:border-primary/50',
-                                  postIndex === monthGroup.posts.length - 1 ? 'h-3' : '',
-                                ]}
-                              />
-                              <span class="relative mt-[0.95rem] h-1.5 w-1.5 rounded-full bg-muted-foreground ring-[3px] ring-background transition-colors group-hover/archive-row:bg-primary group-hover/archive-row:ring-accent" />
-                            </div>
+                              {/* 时间线与小节点 */}
+                              <div class="relative flex justify-center">
+                                <span
+                                  class:list={[
+                                    'archive-timeline-line absolute border-l border-dashed border-border/70 transition-colors group-hover/archive-row:border-primary/50',
+                                    lineClass,
+                                  ]}
+                                />
+                                <span class="relative mt-[0.95rem] h-1.5 w-1.5 rounded-full bg-muted-foreground ring-[3px] ring-background transition-colors group-hover/archive-row:bg-primary group-hover/archive-row:ring-accent" />
+                              </div>
 
-                            {/* 标题与胶囊徽标 */}
-                            <a
-                              href={getBlogPostPath(post)}
-                              class="relative z-10 flex min-w-0 flex-col gap-1 py-2.5 pr-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
-                            >
-                              <h3 class="min-w-0 break-words text-sm font-bold leading-snug tracking-tight text-foreground transition-colors group-hover/archive-row:text-primary sm:text-[0.98rem]">
-                                {post.data.title}
-                              </h3>
+                              {/* 标题与胶囊徽标 */}
+                              <a
+                                href={getBlogPostPath(post)}
+                                class="relative z-10 flex min-w-0 flex-col gap-1 py-2.5 pr-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
+                              >
+                                <h3 class="min-w-0 break-words text-sm font-bold leading-snug tracking-tight text-foreground transition-colors group-hover/archive-row:text-primary sm:text-[0.98rem]">
+                                  {post.data.title}
+                                </h3>
 
-                              {/* 专栏 / 分类胶囊 Badge */}
-                              {(() => {
-                                const series = seriesByPostId.get(post.id);
-                                if (series) {
-                                  return (
-                                    <span class="inline-flex shrink-0 items-center rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-[0.7rem] font-medium text-primary transition-colors group-hover/archive-row:bg-primary/20">
-                                      专栏 · {series.data.name}
-                                    </span>
-                                  );
-                                }
-                                const categoryName = post.data.category
-                                  ? categoryMap.get(post.data.category) || post.data.category
-                                  : undefined;
-                                if (categoryName) {
-                                  return (
-                                    <span class="inline-flex shrink-0 items-center rounded-md border border-border/80 bg-muted/60 px-2 py-0.5 text-[0.7rem] text-muted-foreground transition-colors group-hover/archive-row:border-border group-hover/archive-row:text-foreground">
-                                      {categoryName}
-                                    </span>
-                                  );
-                                }
-                                return null;
-                              })()}
-                            </a>
-                          </article>
-                        ))}
+                                {/* 专栏 / 分类胶囊 Badge（以精简图标替代重复的「专栏 · 」前缀） */}
+                                {series ? (
+                                  <span
+                                    class="inline-flex w-fit shrink-0 items-center gap-1 rounded-md border border-primary/20 bg-primary/8 px-2 py-0.5 text-[0.7rem] font-medium text-primary transition-colors group-hover/archive-row:bg-primary/15"
+                                    title={`专栏：${series.data.name}`}
+                                  >
+                                    <svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      class="h-2.5 w-2.5 shrink-0 opacity-75"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-width="2"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      aria-hidden="true"
+                                    >
+                                      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+                                    </svg>
+                                    <span>{series.data.name}</span>
+                                  </span>
+                                ) : categoryName ? (
+                                  <span class="inline-flex w-fit shrink-0 items-center rounded-md border border-border/80 bg-muted/60 px-2 py-0.5 text-[0.7rem] text-muted-foreground transition-colors group-hover/archive-row:border-border group-hover/archive-row:text-foreground">
+                                    {categoryName}
+                                  </span>
+                                ) : null}
+                              </a>
+                            </article>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -440,7 +524,14 @@ const archiveSummary = [
               class="hidden py-12 text-center text-sm text-muted-foreground"
             >
               <p>未找到符合条件的文章</p>
-              <p class="mt-1 text-xs text-muted-foreground/60">尝试更换关键词或清空筛选条件</p>
+              <p class="mt-1 text-xs text-muted-foreground/60">尝试更换关键词或重置筛选条件</p>
+              <button
+                type="button"
+                id="archive-empty-reset"
+                class="mt-3 inline-flex items-center rounded-lg border border-border/70 bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                重置筛选
+              </button>
             </div>
           </div>
         )}
@@ -449,7 +540,7 @@ const archiveSummary = [
       {/* 右侧专属性归档侧边栏 (PC 端 Sticky 吸顶自适应视口) */}
       <div class="hidden lg:block lg:col-span-4 pl-2">
         <div class="sticky top-20 max-h-[calc(100vh-5.5rem)] overflow-y-auto overscroll-contain pr-1 space-y-3.5 pb-4 sidebar-scrollbar">
-          {/* 归档专属时间导航与年度分布 */}
+          {/* 归档专属时间导航（已融合年度发文占比进度条） */}
           <ArchiveNav client:load years={navYears} totalPosts={allPosts.length} />
 
           {/* 精选专栏模块 */}
@@ -501,8 +592,10 @@ const archiveSummary = [
   </section>
 </BaseLayout>
 
-{/* 客户端交互脚本：即时筛选、正倒序翻转、年份折叠 */}
+{/* 客户端交互脚本：即时筛选、快捷维度过滤、正倒序翻转、年份折叠与跨组件联动 */}
 <script>
+  let archiveAbortController: AbortController | null = null;
+
   function setupArchiveInteractions() {
     const timelineContainer = document.getElementById('archive-timeline-list');
     if (!timelineContainer) return;
@@ -511,12 +604,19 @@ const archiveSummary = [
     if (timelineContainer.dataset.archiveInitialized === 'true') return;
     timelineContainer.dataset.archiveInitialized = 'true';
 
+    archiveAbortController?.abort();
+    archiveAbortController = new AbortController();
+    const { signal } = archiveAbortController;
+
+    const totalPosts = Number(timelineContainer.dataset.totalPosts || '0');
     const filterInput = document.getElementById('archive-filter-input') as HTMLInputElement | null;
     const filterClear = document.getElementById('archive-filter-clear');
-    const filterStats = document.getElementById('archive-filter-stats');
-    const filterCount = document.getElementById('archive-filter-count');
-    const resetFilterBtn = document.getElementById('archive-reset-filter');
+    const filterBadge = document.getElementById('archive-filter-badge');
+    const dimensionSelect = document.getElementById(
+      'archive-dimension-select'
+    ) as HTMLSelectElement | null;
     const filterEmpty = document.getElementById('archive-filter-empty');
+    const emptyResetBtn = document.getElementById('archive-empty-reset');
 
     const sortBtn = document.getElementById('archive-sort-btn');
     const sortLabel = document.getElementById('archive-sort-label');
@@ -524,193 +624,346 @@ const archiveSummary = [
     const collapseAllBtn = document.getElementById('archive-collapse-all-btn');
     const collapseLabel = document.getElementById('archive-collapse-label');
 
-    const yearGroups = timelineContainer.querySelectorAll<HTMLElement>('.archive-year-group');
-    const monthGroups = timelineContainer.querySelectorAll<HTMLElement>('.archive-month-group');
-    const postRows = timelineContainer.querySelectorAll<HTMLElement>('.archive-post-row');
+    const mobileYearList = document.getElementById('archive-mobile-year-list');
 
-    // 1. 标题即时过滤功能
-    const handleFilter = () => {
-      if (!filterInput) return;
-      const query = filterInput.value.trim().toLowerCase();
+    const getYearGroups = () =>
+      Array.from(timelineContainer.querySelectorAll<HTMLElement>(':scope > .archive-year-group'));
+    const getMonthGroups = () =>
+      Array.from(timelineContainer.querySelectorAll<HTMLElement>('.archive-month-group'));
+    const getPostRows = () =>
+      Array.from(timelineContainer.querySelectorAll<HTMLElement>('.archive-post-row'));
 
-      if (filterClear) {
-        filterClear.classList.toggle('hidden', query === '');
-      }
-
-      if (query === '') {
-        // 重置全部显示
-        postRows.forEach((row) => row.classList.remove('hidden'));
-        monthGroups.forEach((mg) => mg.classList.remove('hidden'));
-        yearGroups.forEach((yg) => yg.classList.remove('hidden'));
-        filterStats?.classList.add('hidden');
-        filterEmpty?.classList.add('hidden');
-        return;
-      }
-
-      let matchCount = 0;
-
-      // 逐行匹配
-      postRows.forEach((row) => {
-        const title = row.dataset.title || '';
-        const category = row.dataset.category || '';
-        const isMatched = title.includes(query) || category.includes(query);
-
-        if (isMatched) {
-          row.classList.remove('hidden');
-          matchCount++;
-        } else {
-          row.classList.add('hidden');
-        }
-      });
-
-      // 检查月份容器是否还有可见文章
-      monthGroups.forEach((mg) => {
-        const visiblePosts = mg.querySelectorAll('.archive-post-row:not(.hidden)');
-        mg.classList.toggle('hidden', visiblePosts.length === 0);
-      });
-
-      // 检查年份容器是否还有可见月份
-      yearGroups.forEach((yg) => {
-        const visibleMonths = yg.querySelectorAll('.archive-month-group:not(.hidden)');
-        yg.classList.toggle('hidden', visibleMonths.length === 0);
-
-        // 如果年份内有匹配结果，自动展开该年份以展示结果
-        const monthContainer = yg.querySelector<HTMLElement>('.archive-month-container');
-        if (
-          monthContainer &&
-          visibleMonths.length > 0 &&
-          monthContainer.classList.contains('hidden')
-        ) {
-          monthContainer.classList.remove('hidden');
-          const toggleBtn = yg.querySelector<HTMLButtonElement>('.archive-year-toggle');
-          const icon = toggleBtn?.querySelector<HTMLElement>('.year-toggle-icon');
-          const text = toggleBtn?.querySelector<HTMLElement>('.year-toggle-text');
-          icon?.classList.remove('-rotate-90');
-          if (text) text.textContent = '折叠';
-        }
-      });
-
-      // 更新统计条与空状态
-      if (filterStats && filterCount) {
-        filterStats.classList.remove('hidden');
-        filterStats.classList.add('flex');
-        filterCount.textContent = matchCount.toString();
-      }
-
-      if (filterEmpty) {
-        filterEmpty.classList.toggle('hidden', matchCount > 0);
-      }
-    };
-
-    filterInput?.addEventListener('input', handleFilter);
-
-    const clearFilter = () => {
-      if (filterInput) {
-        filterInput.value = '';
-        handleFilter();
-        filterInput.focus();
-      }
-    };
-
-    filterClear?.addEventListener('click', clearFilter);
-    resetFilterBtn?.addEventListener('click', clearFilter);
-
-    // 2. 正序 / 倒序切换功能 (时间顺叙 / 倒叙)
-    let isAscending = false;
-    sortBtn?.addEventListener('click', () => {
-      isAscending = !isAscending;
-
-      if (sortLabel) {
-        sortLabel.textContent = isAscending ? '最早开始' : '最新在前';
-      }
-
-      // 翻转年份节点
-      const currentYearEls = Array.from(
-        timelineContainer.querySelectorAll<HTMLElement>(':scope > .archive-year-group')
-      );
-      currentYearEls.reverse().forEach((yg) => timelineContainer.appendChild(yg));
-
-      // 翻转每个年份内的月份，以及月份内的文章
-      currentYearEls.forEach((yg) => {
-        const monthContainer = yg.querySelector<HTMLElement>('.archive-month-container');
-        if (monthContainer) {
-          const currentMonthEls = Array.from(
-            monthContainer.querySelectorAll<HTMLElement>(':scope > .archive-month-group')
-          );
-          currentMonthEls.reverse().forEach((mg) => monthContainer.appendChild(mg));
-
-          currentMonthEls.forEach((mg) => {
-            const postList = mg.querySelector<HTMLElement>('.archive-posts-list');
-            if (postList) {
-              const currentPosts = Array.from(
-                postList.querySelectorAll<HTMLElement>(':scope > .archive-post-row')
-              );
-              currentPosts.reverse().forEach((p) => postList.appendChild(p));
-            }
-          });
-        }
-      });
-    });
-
-    // 3. 单年份折叠 / 展开 (使用事件委托，稳定且不受节点反转/更新影响)
-    timelineContainer.addEventListener('click', (event) => {
-      const target = event.target as HTMLElement | null;
-      const toggleBtn = target?.closest<HTMLButtonElement>('.archive-year-toggle');
-      if (!toggleBtn) return;
-
-      const yearGroup = toggleBtn.closest('.archive-year-group');
-      if (!yearGroup) return;
-
+    // 同步单年份的折叠/展开 UI 与 aria-expanded
+    const setYearCollapsed = (yearGroup: HTMLElement, collapsed: boolean) => {
       const monthContainer = yearGroup.querySelector<HTMLElement>('.archive-month-container');
-      const icon = toggleBtn.querySelector<HTMLElement>('.year-toggle-icon');
-      const text = toggleBtn.querySelector<HTMLElement>('.year-toggle-text');
+      const toggleBtn = yearGroup.querySelector<HTMLButtonElement>('.archive-year-toggle');
+      const icon = toggleBtn?.querySelector<HTMLElement>('.year-toggle-icon');
+      const text = toggleBtn?.querySelector<HTMLElement>('.year-toggle-text');
+      const year = yearGroup.dataset.year || '';
 
       if (!monthContainer) return;
 
-      const isCurrentlyHidden = monthContainer.classList.contains('hidden');
-      if (isCurrentlyHidden) {
-        monthContainer.classList.remove('hidden');
-        icon?.classList.remove('-rotate-90');
-        if (text) text.textContent = '折叠';
-      } else {
-        monthContainer.classList.add('hidden');
-        icon?.classList.add('-rotate-90');
-        if (text) text.textContent = '展开';
+      monthContainer.classList.toggle('hidden', collapsed);
+      icon?.classList.toggle('-rotate-90', collapsed);
+      if (text) text.textContent = collapsed ? '展开' : '折叠';
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        toggleBtn.setAttribute('aria-label', `${collapsed ? '展开' : '折叠'} ${year} 年文章`);
       }
-    });
+    };
 
-    // 4. 全部年份折叠 / 展开
-    collapseAllBtn?.addEventListener('click', () => {
-      const allMonthContainers = Array.from(
-        timelineContainer.querySelectorAll<HTMLElement>('.archive-month-container')
-      );
-      // 如果当前至少有一个年份处于展开状态，则本次点击执行“折叠全部”；否则执行“展开全部”
-      const shouldCollapse = allMonthContainers.some((mc) => !mc.classList.contains('hidden'));
+    // 同步顶部「折叠全部 / 展开全部」按钮状态
+    const syncCollapseAllButton = () => {
+      if (!collapseLabel) return;
+      const visibleMonthContainers = getYearGroups()
+        .filter((yg) => !yg.classList.contains('hidden'))
+        .map((yg) => yg.querySelector<HTMLElement>('.archive-month-container'))
+        .filter((el): el is HTMLElement => el !== null);
 
-      allMonthContainers.forEach((mc) => {
-        mc.classList.toggle('hidden', shouldCollapse);
+      const hasExpanded = visibleMonthContainers.some((mc) => !mc.classList.contains('hidden'));
+      collapseLabel.textContent = hasExpanded ? '折叠全部' : '展开全部';
+    };
+
+    // 重新计算每个月份内可见文章的时间轴首尾虚线，解决排序/筛选后虚线错位
+    const updateTimelineConnectors = () => {
+      getMonthGroups().forEach((mg) => {
+        if (mg.classList.contains('hidden')) return;
+        const visibleRows = Array.from(
+          mg.querySelectorAll<HTMLElement>('.archive-post-row:not(.hidden)')
+        );
+        const count = visibleRows.length;
+
+        visibleRows.forEach((row, index) => {
+          const line = row.querySelector<HTMLElement>('.archive-timeline-line');
+          if (!line) return;
+          line.classList.remove('hidden', 'top-0', 'bottom-0', 'top-[1.15rem]', 'h-[1.15rem]');
+          if (count <= 1) {
+            line.classList.add('hidden');
+          } else if (index === 0) {
+            line.classList.add('top-[1.15rem]', 'bottom-0');
+          } else if (index === count - 1) {
+            line.classList.add('top-0', 'h-[1.15rem]');
+          } else {
+            line.classList.add('top-0', 'bottom-0');
+          }
+        });
+      });
+    };
+
+    // 1. 即时筛选（关键词匹配标题/专栏/分类 + 快捷维度下拉筛选）
+    const applyFilters = () => {
+      const query = filterInput?.value.trim().toLowerCase() || '';
+      const dimension = dimensionSelect?.value || '';
+      const isActive = query !== '' || dimension !== '';
+
+      const [dimType, dimValue] = dimension ? dimension.split(':', 2) : ['', ''];
+
+      if (filterClear) {
+        filterClear.classList.toggle('hidden', !isActive);
+      }
+
+      const yearCounts: Record<number, number> = {};
+      const monthCounts: Record<string, number> = {};
+      let matchCount = 0;
+
+      getPostRows().forEach((row) => {
+        if (!isActive) {
+          row.classList.remove('hidden');
+          matchCount++;
+          return;
+        }
+
+        const title = row.dataset.title || '';
+        const category = row.dataset.category || '';
+        const categorySlug = row.dataset.categorySlug || '';
+        const series = row.dataset.series || '';
+        const seriesId = row.dataset.seriesId || '';
+
+        const matchesQuery =
+          query === '' ||
+          title.includes(query) ||
+          series.includes(query) ||
+          category.includes(query);
+
+        const matchesDimension =
+          dimension === '' ||
+          (dimType === 'series' && seriesId === dimValue) ||
+          (dimType === 'category' && categorySlug === dimValue);
+
+        const isMatched = matchesQuery && matchesDimension;
+        row.classList.toggle('hidden', !isMatched);
+        if (isMatched) matchCount++;
       });
 
-      const allYearGroups = timelineContainer.querySelectorAll<HTMLElement>('.archive-year-group');
-      allYearGroups.forEach((yg) => {
-        const toggleBtn = yg.querySelector<HTMLButtonElement>('.archive-year-toggle');
-        const icon = toggleBtn?.querySelector<HTMLElement>('.year-toggle-icon');
-        const text = toggleBtn?.querySelector<HTMLElement>('.year-toggle-text');
-        if (shouldCollapse) {
-          icon?.classList.add('-rotate-90');
-          if (text) text.textContent = '展开';
-        } else {
-          icon?.classList.remove('-rotate-90');
-          if (text) text.textContent = '折叠';
+      // 更新月份可见性与篇数徽标
+      getMonthGroups().forEach((mg) => {
+        const visibleCount = mg.querySelectorAll('.archive-post-row:not(.hidden)').length;
+        mg.classList.toggle('hidden', isActive && visibleCount === 0);
+        if (mg.id) monthCounts[mg.id] = visibleCount;
+
+        const countEl = mg.querySelector<HTMLElement>('.archive-month-count');
+        if (countEl) {
+          const total = countEl.dataset.totalCount || '0';
+          countEl.textContent = isActive ? `(${visibleCount}/${total} 篇)` : `(${total} 篇)`;
         }
       });
 
-      if (collapseLabel) {
-        collapseLabel.textContent = shouldCollapse ? '展开全部' : '折叠全部';
+      // 更新年份可见性、篇数徽标，并在有匹配结果时自动展开
+      getYearGroups().forEach((yg) => {
+        const visibleCount = yg.querySelectorAll('.archive-post-row:not(.hidden)').length;
+        const yearNum = Number(yg.dataset.year || '0');
+        yearCounts[yearNum] = visibleCount;
+
+        yg.classList.toggle('hidden', isActive && visibleCount === 0);
+
+        const countEl = yg.querySelector<HTMLElement>('.archive-year-count');
+        if (countEl) {
+          const total = countEl.dataset.totalCount || '0';
+          countEl.textContent = isActive ? `${visibleCount}/${total} 篇` : `${total} 篇`;
+        }
+
+        if (isActive && visibleCount > 0) {
+          setYearCollapsed(yg, false);
+        }
+      });
+
+      // 内嵌计数徽标（零布局抖动）
+      if (filterBadge) {
+        if (isActive) {
+          filterBadge.textContent = `${matchCount}/${totalPosts}`;
+          filterBadge.classList.remove('hidden');
+        } else {
+          filterBadge.textContent = '';
+          filterBadge.classList.add('hidden');
+        }
       }
-    });
+
+      if (filterEmpty) {
+        filterEmpty.classList.toggle('hidden', !isActive || matchCount > 0);
+      }
+
+      updateTimelineConnectors();
+      syncCollapseAllButton();
+
+      window.dispatchEvent(
+        new CustomEvent('archive:filter-change', {
+          detail: {
+            active: isActive,
+            totalVisible: matchCount,
+            yearCounts,
+            monthCounts,
+          },
+        })
+      );
+    };
+
+    filterInput?.addEventListener('input', applyFilters, { signal });
+    dimensionSelect?.addEventListener('change', applyFilters, { signal });
+
+    const resetAllFilters = () => {
+      if (filterInput) filterInput.value = '';
+      if (dimensionSelect) dimensionSelect.value = '';
+      applyFilters();
+      filterInput?.focus();
+    };
+
+    filterClear?.addEventListener('click', resetAllFilters, { signal });
+    emptyResetBtn?.addEventListener('click', resetAllFilters, { signal });
+
+    // 2. 正序 / 倒序切换（同步左侧时间轴、移动端年份条与右侧 ArchiveNav）
+    let isAscending = false;
+    sortBtn?.addEventListener(
+      'click',
+      () => {
+        isAscending = !isAscending;
+
+        if (sortLabel) {
+          sortLabel.textContent = isAscending ? '最早开始' : '最新在前';
+        }
+
+        const currentYearEls = getYearGroups();
+        currentYearEls.reverse().forEach((yg) => {
+          timelineContainer.insertBefore(yg, filterEmpty);
+        });
+
+        currentYearEls.forEach((yg) => {
+          const monthContainer = yg.querySelector<HTMLElement>('.archive-month-container');
+          if (monthContainer) {
+            const currentMonthEls = Array.from(
+              monthContainer.querySelectorAll<HTMLElement>(':scope > .archive-month-group')
+            );
+            currentMonthEls.reverse().forEach((mg) => monthContainer.appendChild(mg));
+
+            currentMonthEls.forEach((mg) => {
+              const postList = mg.querySelector<HTMLElement>('.archive-posts-list');
+              if (postList) {
+                const currentPosts = Array.from(
+                  postList.querySelectorAll<HTMLElement>(':scope > .archive-post-row')
+                );
+                currentPosts.reverse().forEach((p) => postList.appendChild(p));
+              }
+            });
+          }
+        });
+
+        // 同步反转移动端年份快捷跳转条
+        if (mobileYearList) {
+          const mobileLinks = Array.from(
+            mobileYearList.querySelectorAll<HTMLElement>('.archive-mobile-year-link')
+          );
+          mobileLinks.reverse().forEach((link) => mobileYearList.appendChild(link));
+        }
+
+        updateTimelineConnectors();
+
+        window.dispatchEvent(
+          new CustomEvent('archive:sort-change', {
+            detail: { ascending: isAscending },
+          })
+        );
+      },
+      { signal }
+    );
+
+    // 3. 单年份折叠 / 展开（事件委托 + 同步顶部总控按钮）
+    timelineContainer.addEventListener(
+      'click',
+      (event) => {
+        const target = event.target as HTMLElement | null;
+        const toggleBtn = target?.closest<HTMLButtonElement>('.archive-year-toggle');
+        if (!toggleBtn) return;
+
+        const yearGroup = toggleBtn.closest<HTMLElement>('.archive-year-group');
+        if (!yearGroup) return;
+
+        const monthContainer = yearGroup.querySelector<HTMLElement>('.archive-month-container');
+        if (!monthContainer) return;
+
+        const isCurrentlyHidden = monthContainer.classList.contains('hidden');
+        setYearCollapsed(yearGroup, !isCurrentlyHidden);
+        syncCollapseAllButton();
+      },
+      { signal }
+    );
+
+    // 4. 全部年份折叠 / 展开
+    collapseAllBtn?.addEventListener(
+      'click',
+      () => {
+        const visibleYears = getYearGroups().filter((yg) => !yg.classList.contains('hidden'));
+        const shouldCollapse = visibleYears.some((yg) => {
+          const mc = yg.querySelector<HTMLElement>('.archive-month-container');
+          return mc ? !mc.classList.contains('hidden') : false;
+        });
+
+        visibleYears.forEach((yg) => setYearCollapsed(yg, shouldCollapse));
+        syncCollapseAllButton();
+      },
+      { signal }
+    );
+
+    // 5. 锚点跳转自动展开已折叠年份（响应右侧 ArchiveNav、移动端年份条和 hashchange）
+    const navigateToArchiveAnchor = (id: string, year?: number) => {
+      const targetYear = year ?? Number(id.match(/^(?:year|month)-(\d{4})/)?.[1] || '0');
+
+      if (targetYear) {
+        const yearGroup = timelineContainer.querySelector<HTMLElement>(
+          `.archive-year-group[data-year="${targetYear}"]`
+        );
+        if (yearGroup) {
+          setYearCollapsed(yearGroup, false);
+          syncCollapseAllButton();
+        }
+      }
+
+      const targetEl = document.getElementById(id);
+      if (!targetEl || targetEl.classList.contains('hidden')) return;
+
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth';
+      targetEl.scrollIntoView({ behavior, block: 'start' });
+      window.history.replaceState(window.history.state, '', `#${id}`);
+    };
+
+    window.addEventListener(
+      'archive:navigate',
+      (event) => {
+        const detail = (event as CustomEvent<{ id: string; year?: number }>).detail;
+        if (detail?.id) {
+          navigateToArchiveAnchor(detail.id, detail.year);
+        }
+      },
+      { signal }
+    );
+
+    mobileYearList?.addEventListener(
+      'click',
+      (event) => {
+        const target = event.target as HTMLElement | null;
+        const link = target?.closest<HTMLAnchorElement>('.archive-mobile-year-link');
+        if (!link) return;
+        const hashId = link.getAttribute('href')?.replace(/^#/, '');
+        const yearNum = Number(link.dataset.mobileYear || '0');
+        if (hashId) {
+          event.preventDefault();
+          navigateToArchiveAnchor(hashId, yearNum);
+        }
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      'hashchange',
+      () => {
+        const hashId = window.location.hash.replace(/^#/, '');
+        if (hashId.startsWith('year-') || hashId.startsWith('month-')) {
+          navigateToArchiveAnchor(hashId);
+        }
+      },
+      { signal }
+    );
   }
 
-  // 仅在 astro:page-load 时初始化（初次加载及 ClientRouter 切页均会触发，且受 initialized 防重保护）
   document.addEventListener('astro:page-load', setupArchiveInteractions);
 </script>
