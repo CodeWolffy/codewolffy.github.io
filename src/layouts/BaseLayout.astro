@@ -21,6 +21,7 @@ interface Props {
   canonical?: boolean;
   preconnectGiscus?: boolean;
   titleSuffix?: boolean;
+  activeNavHref?: string;
 }
 
 const { settings, musicTracks, footerSeries } = await getSiteContentSnapshot();
@@ -37,6 +38,7 @@ const {
   canonical = true,
   preconnectGiscus = false,
   titleSuffix = true,
+  activeNavHref,
 } = Astro.props;
 
 const resolvedTitle =
@@ -79,7 +81,7 @@ const footerSocials = settings.socials.map((item) => ({
     {robots && <meta name="robots" content={robots} />}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0e14" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/icon-192x192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -267,8 +269,10 @@ const footerSocials = settings.socials.map((item) => ({
         name={settings.name}
         navigation={settings.navigation}
         githubUrl={settings.links.github}
+        initialPathname={Astro.url.pathname}
+        initialActiveNavHref={activeNavHref}
       />
-      <main id="main-content" class="page-enter flex-1 pb-10">
+      <main id="main-content" data-active-nav={activeNavHref} class="page-enter flex-1 pb-10">
         <slot />
       </main>
 

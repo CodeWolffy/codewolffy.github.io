@@ -17,6 +17,7 @@ import {
 import { Search } from '@/components/blog/Search';
 import { lockPageScroll } from '@/lib/scroll-lock';
 import { containOverlayFocus } from '@/components/ui/overlay-focus';
+import { isNavItemActive } from '@/components/layout/navigation-state';
 
 const getNavIcon = (href: string) => {
   const cleanHref = href.replace(/\/$/, '') || '/';
@@ -42,36 +43,53 @@ const getNavIcon = (href: string) => {
 };
 
 function subscribePathname(callback: () => void) {
-  if (typeof document === 'undefined') return () => {};
+  if (typeof document === 'undefined' || typeof window === 'undefined') return () => {};
   document.addEventListener('astro:page-load', callback);
-  return () => document.removeEventListener('astro:page-load', callback);
+  document.addEventListener('astro:after-swap', callback);
+  window.addEventListener('popstate', callback);
+  return () => {
+    document.removeEventListener('astro:page-load', callback);
+    document.removeEventListener('astro:after-swap', callback);
+    window.removeEventListener('popstate', callback);
+  };
 }
 
-function getPathnameSnapshot() {
-  return typeof window !== 'undefined' ? window.location.pathname : '';
-}
-
-function getServerPathnameSnapshot() {
-  return '';
+function getRouteSnapshot() {
+  if (typeof window === 'undefined') return '';
+  const activeNav = document.getElementById('main-content')?.dataset.activeNav || '';
+  return `${window.location.pathname}\0${activeNav}`;
 }
 
 interface HeaderProps {
   name: string;
   navigation: Array<{ label: string; href: string }>;
   githubUrl: string;
+  initialPathname?: string;
+  initialActiveNavHref?: string;
 }
 
-export function Header({ name, navigation, githubUrl }: HeaderProps) {
+export function Header({
+  name,
+  navigation,
+  githubUrl,
+  initialPathname = '',
+  initialActiveNavHref = '',
+}: HeaderProps) {
   const [activePanel, setActivePanel] = useState<'menu' | 'search' | null>(null);
   const isMenuOpen = activePanel === 'menu';
   const setSearchExpanded = useCallback((expanded: boolean) => {
     setActivePanel((current) => (expanded ? 'search' : current === 'search' ? null : current));
   }, []);
-  const pathname = useSyncExternalStore(
-    subscribePathname,
-    getPathnameSnapshot,
-    getServerPathnameSnapshot
+  const getServerRouteSnapshot = useCallback(
+    () => `${initialPathname}\0${initialActiveNavHref}`,
+    [initialPathname, initialActiveNavHref]
   );
+  const routeSnapshot = useSyncExternalStore(
+    subscribePathname,
+    getRouteSnapshot,
+    getServerRouteSnapshot
+  );
+  const [pathname = '', activeNavHref = ''] = routeSnapshot.split('\0');
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileNavRef = useRef<HTMLDivElement>(null);
 
@@ -141,13 +159,7 @@ export function Header({ name, navigation, githubUrl }: HeaderProps) {
     };
   }, [isMenuOpen]);
 
-  const isCurrentPage = (href: string) => {
-    const normalizedHref = href === '/' ? '/' : href.replace(/\/$/, '');
-    const normalizedPath = pathname === '/' ? '/' : pathname.replace(/\/$/, '');
-    return normalizedHref === '/'
-      ? normalizedPath === '/'
-      : normalizedPath === normalizedHref || normalizedPath.startsWith(`${normalizedHref}/`);
-  };
+  const isCurrentPage = (href: string) => isNavItemActive(pathname, href, activeNavHref);
 
   const toggleTheme = () => {
     const isDark = document.documentElement.classList.toggle('dark');
@@ -164,23 +176,37 @@ export function Header({ name, navigation, githubUrl }: HeaderProps) {
         <div className="site-header-shell">
           <div className="flex h-11 w-full items-center justify-between md:h-12 md:justify-start">
             {/* Left Side: Desktop Nav + Mobile Menu + Mobile Logo */}
-            <div className="flex items-center gap-1 md:mr-4">
+            <div className="flex h-full items-center gap-1 md:mr-4">
               {/* Desktop: Logo + Nav */}
-              <div className="hidden lg:flex shrink-0">
+              <div className="hidden h-full lg:flex lg:items-center shrink-0">
                 <a className="mr-5 flex items-center space-x-2 font-bold text-2xl" href="/">
                   <span className="hidden font-bold sm:inline-block">{name}</span>
                 </a>
-                <nav className="flex items-center space-x-4 xl:space-x-5 text-base font-medium">
-                  {navigation.map((item) => (
-                    <a
-                      key={item.href}
-                      className="transition-colors hover:text-foreground/80 text-foreground/60"
-                      href={item.href}
-                      aria-current={isCurrentPage(item.href) ? 'page' : undefined}
-                    >
-                      {item.label}
-                    </a>
-                  ))}
+                <nav
+                  className="flex h-full items-center space-x-4 xl:space-x-5 text-base font-medium"
+                  aria-label="主导航"
+                >
+                  {navigation.map((item) => {
+                    const active = isCurrentPage(item.href);
+                    return (
+                      <a
+                        key={item.href}
+                        className={`relative inline-flex h-full items-center px-0.5 rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                          active ? 'text-foreground' : 'text-foreground/60 hover:text-foreground/85'
+                        }`}
+                        href={item.href}
+                        aria-current={active ? 'page' : undefined}
+                      >
+                        <span>{item.label}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-primary transition-all duration-200 ${
+                            active ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'
+                          }`}
+                        />
+                      </a>
+                    );
+                  })}
                 </nav>
               </div>
 
