@@ -124,7 +124,7 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
   const currentAudio = currentTrack?.audio;
   const { metadataByAudio, metadataLoading, retryMetadata } = useTrackMetadata(
     currentAudio,
-    isRestored && (!isCollapsed || isPlaying)
+    isRestored
   );
   const fallbackMetadata = useMemo(
     () =>
@@ -618,6 +618,7 @@ export function FloatingMusicPlayer({ tracks }: FloatingMusicPlayerProps) {
 
   const handleCapsuleClick = () => {
     if (consumeSuppressedClick()) return;
+    retryMetadata();
     setCollapsedWithAnchor(false);
   };
 
