@@ -1,0 +1,108 @@
+---
+title: '拿真实项目开刀：用 AI Coding 重构这个 Astro 博客的经验与翻车实录'
+description: 复盘 2026 年下半年用 AI Coding 持续升级与重构狼码纪（Astro + React 19 + Tailwind v4 + Keystatic）的真实过程：哪些地方显著提速、踩过哪些真实的坑，以及最终靠哪些自动化门禁兜底。
+pubDate: 2026-12-18
+category: AI 与前端
+tags:
+  - AI Coding
+  - Claude
+  - 前端开发
+  - 软件工程
+  - 开发者工具
+draft: false
+---
+
+聊完一堆方法论，最后还是得拿真实项目检验。从 2026 年 9 月到 12 月，这个博客（`codewolffy.github.io`）连续做了好几轮不小的依赖升级和架构重构，覆盖了 **Astro 7、React 19、Tailwind CSS v4、MDX 8、Mermaid 12、TypeScript 7 原生编译器、Keystatic 单一事实源改造、性能预算门禁与 Playwright 浏览器回归**。
+
+这一整轮几乎是全程和 AI Coding 结对推进的。这篇文章不做吹捧，也不编故事，只结合仓库里真实留下的提交记录和验证脚本，复盘三件事：**AI 最擅长帮我干了什么、哪些地方确实翻过车、最后靠什么把风险兜住。**
+
+## 1. 先交代背景：为什么一个静态博客也需要门禁？
+
+很多人觉得个人博客不就是 Markdown 转 HTML 吗，让 AI 随便改改就行。实际上这个仓库有几个很容易“改 A 坏 B”的耦合点：
+
+- **双部署目标**：同时支持 Cloudflare Pages（含 Keystatic CMS 后台与音频 Worker）和 GitHub Pages（纯静态导出）；
+- **内容与后台双端一致**：`keystatic.config.tsx`、文章渲染页 `src/pages/blog/[...slug].astro` 和导出工具 `src/components/blog/export-utils.ts` 必须对同一套 7 个自定义 MDX 组件保持对齐；
+- **派生数据自动同步**：分类/标签定义文件、专栏编排 JSON、头像响应式 AVIF 资源都要保持一致；
+- **运行时交互**：Pagefind 全文搜索、暗色主题无闪烁切换、Mermaid 图表全屏弹窗、悬浮音乐播放器，彼此之间会争抢键盘快捷键和滚动锁定。
+
+如果没有自动化检查，靠 AI 大改一通之后，“首页打开没报错”根本不代表其他页面和构建目标没坏。
+
+## 2. 这一轮到底重构了什么？（按真实提交时间线）
+
+| 时间段       | 关键变更（对应提交）                                                                             | 核心收益                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| 2026-09 初   | React 19 / MDX 8 / ESLint 10 升级与外部状态订阅规范落地（`b7c1054` / `7280388` / `aaa8472`）     | 消除全量警告，规范交互组件外部状态订阅与渲染纯度                                        |
+| 2026-09 初   | 移除文章 `series` / `seriesOrder` 双轨兼容（`291a140`）                                          | 专栏收拢为 `src/content/series/*.json` 单一事实源，消除 Keystatic 57 篇博文反序列化报错 |
+| 2026-10 下   | 升级 Astro 工具链、Mermaid 12、Node 24 LTS、npm 12 与 TypeScript 7 双轨（`1b956e7` / `d49d086`） | 引入 `typescript-native`（TS 7）检查 TS/TSX，保留 TS 6 适配 Astro Check/ESLint          |
+| 2026-11 上   | 发布流程修复、响应式头像、性能预算与 Playwright 回归套件（`6e74f9d`）                            | 建立构建产物大小门禁与双视口浏览器冒烟测试                                              |
+| 2026-12 中   | 架构数据流、导出拆包、样式与可访问性重构（`c2de9a5`）                                            | 新增构建期快照缓存与 `/raw/[...slug].md` 端点，拆分播放器与文章增强脚本                 |
+| 2026-12 中   | 安全审计漏洞与 `allowScripts` 同步修复（`de3ecb4`）                                              | 修复 10 项 `npm audit` 漏洞导致 GitHub Actions 检查失败                                 |
+| 2026-12 中下 | 归档页筛选排序重构、深色配色与播放器元数据修复（`90122e4` / `4755fb5`）                          | 优化视觉细节、筛选交互与默认曲目元信息加载                                              |
+
+## 3. AI 真正帮我省下大量时间的 4 类活
+
+### 第一类：大范围、有明确模式的机械重构
+
+最典型的是 **`291a140`（统一博文分类标签格式并移除专栏双轨兼容）**。全站几十篇 `.mdx` 文章要去掉旧版 `series` / `seriesOrder` 字段、把历史遗留格式统一成标准字符串、同步精简 `keystatic.config.tsx`、`src/content.config.ts` 和校验脚本。手改既枯燥又容易漏，交给 Agent 配上迁移脚本后一次性收口，再跑单测和全量构建核对，效率提升非常明显。
+
+### 第二类：读透全站数据流后的结构拆分
+
+在 **`c2de9a5`** 里，有几处很适合 Agent 做“跨文件梳理 + 拆解”的改动：
+
+- **构建期单次快照（`src/utils/content-repository.ts`）**：之前多个页面各自重复 `getCollection`，新增 `getSiteContentSnapshot()` 后在构建期只拉取并索引一次，避免 300+ 静态页逐页重查；同时显式保留 `if (import.meta.env.DEV)` 直查分支，确保本地写文章时热更新不受缓存影响。
+- **异步拆包与原文端点**：把 `ExportButton` 里的 `jszip` / `yaml` 改成按需异步加载，并抽出了 `src/pages/raw/[...slug].md.ts` 静态原文端点，既减轻了文章 HTML 体积，也给导出功能提供了更干净的数据源。
+- **单次索引扫描（`src/utils/content-sync.ts`）**：把标签与分类同步改成一次性建立 `exactNames` + `lowerMap` 索引（`O(T+F)`），同时顺手挡住了大小写不一致导致重复创建定义文件的问题。
+- **按职责拆文件**：把臃肿的 `FloatingMusicPlayer.tsx` 拆出 `PlayerLyrics.tsx`、`PlayerPlaylist.tsx` 和 `use-player-drag.ts`，把全局样式拆成 `global.css`、`prose.css`、`pagefind.css`，后续再改样式或交互时，AI 和人要读的上下文都小了一大截。
+
+### 第三类：把“肉眼核对”变成可重复的回归脚本
+
+随着改动变多，比起一遍遍人工点页面，我更倾向让 AI **先补检查脚本，再改业务代码**。现在 `package.json` 里的 `check:all` 已经串起了一条完整门禁：
+
+```text
+format:check -> typecheck (astro check + TS 7 tsc) -> lint -> test
+-> check:assets -> check:a11y-content -> check:series
+-> check:mdx-components -> check:mermaid -> sync-content:check -> clean-content:dry-run
+```
+
+外加构建期的 `check:build-budgets` 和 `test:browser`（Playwright 桌面 `1280×900` + 手机 `390×844` 双视口）。
+
+### 第四类：先复现再修的浏览器交互测试
+
+`docs/performance.md` 里记录了一个很典型的案例：桌面端音乐面板打开时，按 `Control+k` 唤起搜索再按 `Escape`，播放器抢占了 `Escape` 导致搜索关不掉。让 Agent **先在 `tests/browser/site.spec.ts` 里写出能稳定复现问题的组合用例**，看到红灯之后再改焦点与关闭逻辑，最后回到绿灯并确认 `html.style.overflow` 滚动锁定已恢复——整个过程非常扎实，比“感觉好像修好了”可靠得多。
+
+## 4. 真实踩过的 5 个坑（以及怎么防住的）
+
+光讲顺境没意思，这轮下来真正让人警觉的反而是下面这些细节：
+
+1. **双轨兼容字段拖垮后台（`291a140`）**
+   历史文章为了兼容旧结构，同时保留了多套分类/标签与专栏写法。在 Astro 前台渲染时勉强能凑合，到了 Keystatic 严格校验时却直接触发 **57 篇博文反序列化报错与列表空白**。教训很直接：**兼容性垫片一定要有退役时间，拖着拖着连 AI 都会在新代码里继续复制旧写法。**
+
+2. **依赖大升级后的传递链暗雷（`1b956e7` / `de3ecb4`）**
+   升级依赖本身很快，但后续麻烦集中在边缘生态：
+   - Mermaid 12 升级后需要保留 dagre / classic 图表风格，并修复 Keystatic SVG 预览里带 `<br>` 换行的失败问题；
+   - `npm audit` 冒出 **10 项漏洞**直接让 GitHub Actions 挂掉，最后靠 `overrides` 覆盖 `css-what` / `minimatch` 并执行 `npm audit fix` 才压平；
+   - npm 12 启用脚本策略后，`workerd` 每次版本更新都要同步刷新 `package.json` 里的 `allowScripts` 版本号，漏了就会在 CI 里卡住。
+
+3. **看似无害的 `localStorage` 暗锁系统主题（`c2de9a5`）**
+   之前 `public/theme.js` 在初始化时误写了 `localStorage`，结果用户明明没手动切过主题，却把当时系统偏好永久锁死了，后续系统切换深色/浅色模式页面再也不跟随。现在的实现改成只在读取时回退到 `matchMedia('(prefers-color-scheme: dark)')`，并且仅在没有显式存储值时监听系统变化。这种“不报错但行为不对”的问题，靠静态类型检查抓不到，必须靠人读 diff 和写行为测试。
+
+4. **双部署目标的“单边通过”假象**
+   Cloudflare 构建通过，不代表 GitHub Pages 构建也通过——因为 GitHub Pages 禁用了 Keystatic 和音频 Worker，路由和插件开关完全不同。`docs/performance.md` 里的基线也专门记录了双目标差异（当时 Cloudflare Playwright 15 通过 / 1 跳过，GitHub Pages 13 通过 / 3 跳过），所以每次大改都要两个目标都跑一遍。
+
+5. **“首批 JS”统计口径和真实体感容易对不上**
+   做性能预算时如果只看构建目录里最大的 chunk，很容易把只给 CMS 后台用的重包误算到首页首屏流量里。最后把统计口径收紧到 `script/modulepreload`、`load/idle` 岛屿及其静态导入，按 URL 去重后才准确反映首页负担——当时（2026-11-08）头像从 **4096×4096 JPEG（764,561 B）** 换成响应式 AVIF（**96px 1,614 B / 192px 3,037 B**），最重页面首批 JS 为 **123,709 B gzip**（限额 180 KiB），CSS 为 **22,613 B gzip**（限额 40 KiB），后续每次构建都能自动守住这条线。
+
+## 5. 回头看，我留下的 4 条实战经验
+
+如果现在重新开一轮 AI 驱动的重构，我会从第一天就坚持这四件事：
+
+1. **先建可执行的“防回归护栏”，再放手做结构大改。** `check:all` + 构建预算 + Playwright 冒烟测试花的时间，在后续每一次升级里都加倍赚回来了。
+2. **让 AI 按“单主题提交”拆分改动。** 依赖升级、数据结构迁移、视觉微调尽量别搅进同一个 commit——比如 `90122e4`、`de3ecb4`、`c2de9a5` 各自独立，一旦出问题回滚和排查成本都很低。
+3. **测试报告里写清“测了什么、没测什么”。** 就像我们在 `docs/performance.md` 里明确注明“本地禁用缓存、未模拟弱网/CPU，第三方请求被拦截，不能直接等同于线上移动网络或 Safari 体验”，把 AI 的验证结论压回客观事实，不自欺欺人。
+4. **把踩过的坑写回自动化检查，而不是留在记忆里。** 像禁止 `.mdx` 正文出现 `# H1` 或跨级跳标题（`check-content-accessibility.mjs`）、禁止正文使用小写 `iframe` 原生标签（`check-mdx-component-regression.mjs`）、Mermaid 非法语法必须被拒绝（`check-mermaid-regression.mjs`）——这些脚本同时管人也管 AI，比口头叮嘱一百遍都管用。
+
+## 6. 写在最后
+
+回看这几个月，AI Coding 确实把个人维护一个“五脏俱全”的全栈静态站点拉到了完全不同的效率量级：以前可能要拖一整个周末的依赖升级、架构拆解和回归补测，现在拆成清晰的小步后，几个晚上就能干净落地。
+
+但真正决定项目**越改越清爽，还是越改越脆弱**的，从来不是模型生成代码的速度，而是你有没有建立起足够硬的**单一事实源、验证门禁和清晰的变更边界**。AI 负责把步子迈快，工程纪律负责确保别迈进沟里。

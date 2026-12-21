@@ -1,0 +1,14 @@
+{
+  "name": "AI Coding 工程实践",
+  "description": "从 AGENTS.md、规范驱动开发、git worktree 并行开发流、线上排障边界到真实项目重构与语言选型，系统梳理 AI 时代的人机协作工程方法。",
+  "status": "ongoing",
+  "priority": 95,
+  "posts": [
+    "ai-coding-agents-md-guide",
+    "spec-driven-development-with-ai",
+    "parallel-ai-agents-with-git-worktree",
+    "ai-assisted-production-troubleshooting",
+    "refactoring-astro-blog-with-ai-coding",
+    "choosing-programming-language-in-ai-era"
+  ]
+}

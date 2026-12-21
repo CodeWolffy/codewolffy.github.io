@@ -40,6 +40,10 @@
     "value": "62-service-avalanche"
   },
   {
+    "label": "给 AI 写一份真正的说明书：AGENTS.md / CLAUDE.md 最佳实践与避坑",
+    "value": "ai-coding-agents-md-guide"
+  },
+  {
     "label": "缓存穿透、击穿、雪崩背后的本质区别与治理方案",
     "value": "02-cache-penetration-breakdown-avalanche"
   },
@@ -70,6 +74,10 @@
   {
     "label": "联合索引不只是最左前缀：索引下推、回表与覆盖索引",
     "value": "36-composite-index-deep-dive"
+  },
+  {
+    "label": "拿真实项目开刀：用 AI Coding 重构这个 Astro 博客的经验与翻车实录",
+    "value": "refactoring-astro-blog-with-ai-coding"
   },
   {
     "label": "配置变更如何做到可评审、可灰度、可回滚？",
@@ -120,6 +128,10 @@
     "value": "data-dictionary-uses"
   },
   {
+    "label": "同时跑多个 Coding Agent 不打架：用 git worktree 打造本地并行开发流",
+    "value": "parallel-ai-agents-with-git-worktree"
+  },
+  {
     "label": "为什么重试会放大线上故障？退避、抖动与重试预算",
     "value": "63-retry-storm"
   },
@@ -164,12 +176,20 @@
     "value": "34-sql-execution-pipeline"
   },
   {
+    "label": "用 AI 排查线上故障的正确姿势：给 Agent 接上日志、指标与 Trace 的边界",
+    "value": "ai-assisted-production-troubleshooting"
+  },
+  {
     "label": "用 Redis 实现延迟队列可靠吗？从 ZSet 轮询到消息不丢的边界",
     "value": "06-redis-delay-queue"
   },
   {
     "label": "元数据和Schema有什么区别？",
     "value": "dataschema"
+  },
+  {
+    "label": "在 AI 时代，开发者怎么选择编程语言",
+    "value": "choosing-programming-language-in-ai-era"
   },
   {
     "label": "API 版本演进如何避免破坏客户端？兼容性、弃用与迁移实战",
@@ -282,6 +302,10 @@
   {
     "label": "RESTful接口是什么",
     "value": "restful"
+  },
+  {
+    "label": "Spec-Driven Development（规范驱动开发）：在 AI 写第一行代码前先锁死契约",
+    "value": "spec-driven-development-with-ai"
   },
   {
     "label": "Spring 如何解决循环依赖？三级缓存、代理对象与构造器死结",
