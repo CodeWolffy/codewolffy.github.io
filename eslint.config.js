@@ -13,6 +13,7 @@ export default [
       '.github/**',
       'public/**',
       '.wrangler/**',
+      '.cloudflare/**',
       '.claude/**',
       'playwright-report/**',
       'test-results/**',

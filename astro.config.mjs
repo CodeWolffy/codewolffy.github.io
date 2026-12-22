@@ -147,10 +147,8 @@ export default defineConfig({
   ],
   adapter: enableCloudflareAdapter
     ? cloudflare({
-        // The root wrangler.toml targets Cloudflare Pages. The adapter uses
-        // the Workers Vite plugin internally, so it needs a Workers-only
-        // config without pages_build_output_dir during the Astro build.
-        configPath: 'wrangler.astro.toml',
+        // @astrojs/cloudflare v15 reads build-only Worker settings from cloudflare.config.ts,
+        // while the root wrangler.toml remains the deploy-facing Cloudflare Pages config.
         imageService: 'compile',
         prerenderEnvironment: 'node',
       })
@@ -211,10 +209,6 @@ export default defineConfig({
       tailwindcss(),
       autoSyncContent(), // Register the plugin
     ],
-    build: {
-      // 使用 esbuild 压缩（比 terser 快 20-40 倍）
-      minify: 'esbuild',
-    },
   },
   // Astro 7 中 static 输出会预渲染前台页面；
   // Cloudflare adapter 负责承载 Keystatic 后台的 SSR 路由。

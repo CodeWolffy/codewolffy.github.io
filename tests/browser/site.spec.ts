@@ -117,11 +117,42 @@ test('Mermaid renders SVGs, changes theme and keeps fullscreen focus inside the 
   const diagram = page.locator('.mermaid-container').first();
   await diagram.scrollIntoViewIfNeeded();
   await expect(page.locator('.mermaid[data-processed] svg')).toHaveCount(3);
+
+  // Verify Mermaid 13 CSS custom properties remain intact (no black fallback fills)
+  // and that fitSvgViewport covers all rendered layers without cropping.
+  const verifyRenderedCharts = async () => {
+    const metrics = await page.locator('.mermaid[data-processed] svg').evaluateAll((svgs) =>
+      svgs.map((svg) => {
+        const styleAttr = svg.getAttribute('style') || '';
+        const nodeShape = svg.querySelector('.nodes rect, .nodes path, .entityBox, rect');
+        const fill = nodeShape ? getComputedStyle(nodeShape).fill : '';
+        const viewBox = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+        const bbox = (svg as SVGSVGElement).getBBox();
+        return {
+          hasCssVars: styleAttr.includes('--_'),
+          fill,
+          coversHeight: viewBox.length === 4 && viewBox[3] >= bbox.height,
+          coversWidth: viewBox.length === 4 && viewBox[2] >= bbox.width,
+        };
+      })
+    );
+    expect(metrics.length).toBeGreaterThan(0);
+    for (const metric of metrics) {
+      expect(metric.hasCssVars).toBe(true);
+      expect(metric.fill).not.toBe('rgb(0, 0, 0)');
+      expect(metric.coversWidth).toBe(true);
+      expect(metric.coversHeight).toBe(true);
+    }
+  };
+  await verifyRenderedCharts();
+
   await page.getByRole('button', { name: 'Toggle theme', exact: true }).click();
   const theme = await page
     .locator('html')
     .evaluate((element) => (element.classList.contains('dark') ? 'dark' : 'light'));
   await expect(page.locator(`.mermaid[data-render-theme="${theme}"] svg`)).toHaveCount(3);
+  await verifyRenderedCharts();
+
   const open = page.getByRole('button', { name: '全屏查看', exact: true }).first();
   await open.click();
   const modal = page.locator('dialog.mermaid-modal[open]');
@@ -137,6 +168,12 @@ test('Mermaid renders SVGs, changes theme and keeps fullscreen focus inside the 
   expect(await page.locator('html').evaluate((element) => element.style.overflow)).not.toBe(
     'hidden'
   );
+
+  // Also verify standalone flowchart rendering on the AI language selection post.
+  await openPage(page, '/blog/choosing-programming-language-in-ai-era/');
+  await page.locator('.mermaid-container').first().scrollIntoViewIfNeeded();
+  await expect(page.locator('.mermaid[data-processed] svg')).toHaveCount(1);
+  await verifyRenderedCharts();
 });
 
 test('tag animations have a bounded delay and single-post tags remain available without indexing', async ({

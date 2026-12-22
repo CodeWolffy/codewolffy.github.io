@@ -782,9 +782,8 @@ export function MermaidContentView(props: { value: { code?: { value?: string } }
       try {
         const { default: mermaid } = await import('mermaid');
         mermaid.initialize({
-          flowchart: { htmlLabels: false, useMaxWidth: true },
-          // Mermaid 12 的顶层默认值会覆盖 flowchart 设置；SVG 预览使用纯文本标签。
-          htmlLabels: false,
+          flowchart: { useMaxWidth: true },
+          // Mermaid 13 核心默认使用纯 SVG 文本标签，直接兼容安全 SVG 预览。
           layout: 'dagre',
           look: 'classic',
           securityLevel: 'strict',

@@ -41,12 +41,6 @@ const runWhenIdle = (task: () => void) => {
   globalThis.setTimeout(task, 600);
 };
 
-let mediumZoomModulePromise: Promise<typeof import('medium-zoom')> | null = null;
-const loadMediumZoom = () => {
-  mediumZoomModulePromise ??= import('medium-zoom');
-  return mediumZoomModulePromise;
-};
-
 let cleanupLightbox: (() => void) | null = null;
 let cleanupReadingProgress: () => void = () => {};
 
@@ -89,10 +83,9 @@ function initCodeCopyButtons() {
   });
 }
 
-function initCoverLightbox() {
-  const coverImage = document.querySelector<HTMLImageElement>('.cover-image');
-  if (!coverImage || coverImage.dataset.lightboxBound === 'true') return;
-  coverImage.dataset.lightboxBound = 'true';
+function bindImageLightbox(targetImage: HTMLImageElement, labelPrefix: string) {
+  if (targetImage.dataset.lightboxBound === 'true') return;
+  targetImage.dataset.lightboxBound = 'true';
 
   const openLightbox = () => {
     cleanupLightbox?.();
@@ -100,14 +93,17 @@ function initCoverLightbox() {
     const overlay = document.createElement('div');
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', `文章封面大图：${coverImage.alt}`);
+    overlay.setAttribute(
+      'aria-label',
+      targetImage.alt ? `${labelPrefix}：${targetImage.alt}` : labelPrefix
+    );
     overlay.tabIndex = -1;
     overlay.className =
       'fixed inset-0 z-[99999] flex items-center justify-center bg-black/90 cursor-zoom-out opacity-0 transition-opacity duration-200';
 
     const img = document.createElement('img');
-    img.src = coverImage.currentSrc || coverImage.src;
-    img.alt = coverImage.alt;
+    img.src = targetImage.currentSrc || targetImage.src;
+    img.alt = targetImage.alt;
     img.className =
       'max-w-[95vw] max-h-[95vh] w-auto h-auto object-contain shadow-2xl scale-95 transition-transform duration-200';
 
@@ -140,7 +136,7 @@ function initCoverLightbox() {
       img.style.transform = 'scale(0.95)';
       removeTimer = window.setTimeout(() => {
         overlay.remove();
-        coverImage.focus();
+        targetImage.focus();
       }, 200);
     };
 
@@ -165,8 +161,8 @@ function initCoverLightbox() {
     });
   };
 
-  coverImage.addEventListener('click', openLightbox);
-  coverImage.addEventListener('keydown', (event) => {
+  targetImage.addEventListener('click', openLightbox);
+  targetImage.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       openLightbox();
@@ -174,15 +170,18 @@ function initCoverLightbox() {
   });
 }
 
-async function initProseZoom() {
-  const proseImages = document.querySelectorAll('.prose img');
-  if (proseImages.length === 0) return;
+function initCoverLightbox() {
+  const coverImage = document.querySelector<HTMLImageElement>('.cover-image');
+  if (!coverImage) return;
+  bindImageLightbox(coverImage, '文章封面大图');
+}
 
-  const { default: mediumZoom } = await loadMediumZoom();
-  mediumZoom('.prose img', {
-    margin: 24,
-    background: 'rgba(0,0,0,0.8)',
-    scrollOffset: 0,
+function initProseZoom() {
+  const proseImages = document.querySelectorAll<HTMLImageElement>('.prose img');
+  proseImages.forEach((image) => {
+    if (image.closest('a, .mermaid-container, .mermaid-modal')) return;
+    if (!image.hasAttribute('tabindex')) image.tabIndex = 0;
+    bindImageLightbox(image, '文章插图大图');
   });
 }
 
@@ -324,7 +323,7 @@ function hydrateCurrentArticlePage() {
   runWhenIdle(() => {
     initCodeCopyButtons();
     initVideos();
-    void initProseZoom();
+    initProseZoom();
   });
 }
 

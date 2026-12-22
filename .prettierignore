@@ -4,5 +4,6 @@ node_modules
 *.lock
 package-lock.json
 .wrangler
+.cloudflare
 playwright-report
 test-results

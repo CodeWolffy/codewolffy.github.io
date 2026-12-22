@@ -50,6 +50,10 @@ const assertions = [
     name: 'E-R 表格样式必须隔离 prose table，避免文章表格样式串扰',
     pattern: /\.prose\s+\.mermaid\s+table[\s\S]*border-collapse:\s*separate/,
   },
+  {
+    name: '禁止清除 Mermaid 13 SVG 的 style 属性，避免丢失 --_* 主题 CSS 变量',
+    pattern: /^(?![\s\S]*svgElement\.removeAttribute\(['"]style['"]\))[\s\S]*$/,
+  },
 ];
 
 const failures = assertions.filter(({ pattern, source = component }) => !pattern.test(source));

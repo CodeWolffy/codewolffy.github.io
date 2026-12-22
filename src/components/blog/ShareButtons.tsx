@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Check, Link2, Share2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface ShareButtonsProps {
   title: string;
@@ -165,19 +166,21 @@ export function ShareButtons({ title, url, description = '' }: ShareButtonsProps
       </Button>
 
       {externalShares.map((share) => (
-        <Button
+        <a
           key={share.key}
-          asChild
-          variant="ghost"
-          size="icon"
-          className={`h-9 w-9 rounded-full ${share.className}`}
+          href={share.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'icon' }),
+            'h-9 w-9 rounded-full',
+            share.className
+          )}
           title={share.title}
           aria-label={share.title}
         >
-          <a href={share.href} target="_blank" rel="noopener noreferrer">
-            {share.icon}
-          </a>
-        </Button>
+          {share.icon}
+        </a>
       ))}
 
       <span className="sr-only" aria-live="polite">

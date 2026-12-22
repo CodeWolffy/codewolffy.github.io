@@ -278,12 +278,11 @@ export function ExportButton({
   };
 
   const exportZip = useCallback(async () => {
-    const [{ default: JSZip }, sourceContent] = await Promise.all([
-      import('jszip'),
+    const [{ downloadZip }, sourceContent] = await Promise.all([
+      import('client-zip'),
       loadMarkdownSource(),
     ]);
-    const zip = new JSZip();
-    const assetsFolder = zip.folder('assets');
+    const zipEntries: Array<{ name: string; input: Blob | string }> = [];
 
     let processedContent = fixIframesOutsideCodeBlocks(restoreMermaidBlocks(sourceContent));
     const imageMatches = findMarkdownImages(processedContent);
@@ -297,7 +296,7 @@ export function ExportButton({
         const blob = await fetchImageBlob(fullSrc);
         const ext = blob.type.split('/')[1].replace('svg+xml', 'svg').replace('jpeg', 'jpg');
         const fileName = `img-${index}-${timestamp}.${ext}`;
-        assetsFolder?.file(fileName, blob);
+        zipEntries.push({ name: `assets/${fileName}`, input: blob });
         return { ...item, newSrc: `assets/${fileName}` };
       }
     );
@@ -311,7 +310,7 @@ export function ExportButton({
       const blob = await fetchImageBlob(fullSrc);
       const ext = blob.type.split('/')[1].replace('svg+xml', 'svg').replace('jpeg', 'jpg');
       coverImageName = `cover-${timestamp}.${ext}`;
-      assetsFolder?.file(coverImageName, blob);
+      zipEntries.push({ name: `assets/${coverImageName}`, input: blob });
     }
 
     const frontmatterStr = coverImageName
@@ -323,9 +322,9 @@ export function ExportButton({
     );
     const fullContent = `${frontmatterStr}\n\n${headerStr}\n\n${processedContent}`;
 
-    zip.file('index.md', fullContent);
+    zipEntries.push({ name: 'index.md', input: fullContent });
 
-    const contentBlob = await zip.generateAsync({ type: 'blob' });
+    const contentBlob = await downloadZip(zipEntries).blob();
     downloadBlob(contentBlob, getFileName(title, 'zip'));
   }, [frontmatter, generateFrontmatter, generateMarkdownHeader, loadMarkdownSource, title]);
 
@@ -424,7 +423,7 @@ export function ExportButton({
 
       {toast && (
         <div
-          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-2 rounded-lg px-4 py-2.5 shadow-lg text-sm font-medium animate-in fade-in slide-in-from-bottom-2 ${
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-2 rounded-lg px-4 py-2.5 shadow-lg text-sm font-medium animate-toast-in ${
             toast.type === 'error'
               ? 'bg-destructive text-destructive-foreground'
               : 'bg-primary text-primary-foreground'

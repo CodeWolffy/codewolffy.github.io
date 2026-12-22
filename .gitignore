@@ -34,8 +34,9 @@ test-results/
 # claude code runtime files
 .claude/
 
-# cloudflare local runtime state
+# cloudflare local runtime state & generated types
 .wrangler/
+.cloudflare/
 
 # AI planning / runtime docs
 .trae/

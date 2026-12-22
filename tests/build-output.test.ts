@@ -10,22 +10,26 @@ import { createPageAssetMeasurer } from '../scripts/lib/build-budgets.mjs';
 test('Pages packaging preserves Workers settings and uses the project Pages configuration', async () => {
   const root = await mkdtemp(join(tmpdir(), 'blog-pages-test-'));
   try {
-    const rawBuild = join(root, '.astro/cloudflare-build');
-    await mkdir(join(rawBuild, 'client'), { recursive: true });
-    await mkdir(join(rawBuild, 'server'), { recursive: true });
+    const rawBuild = join(root, '.cloudflare/output/v1/workers/default');
+    await mkdir(join(rawBuild, 'assets'), { recursive: true });
+    await mkdir(join(rawBuild, 'bundle'), { recursive: true });
+    await mkdir(join(root, '.astro'), { recursive: true });
     await mkdir(join(root, 'dist/server'), { recursive: true });
     await writeFile(join(root, 'dist/server/stale.mjs'), 'old deployment');
-    await writeFile(join(rawBuild, 'client/index.html'), '<h1>Site</h1>');
-    await writeFile(join(rawBuild, 'client/.assetsignore'), 'worker metadata');
-    await writeFile(join(rawBuild, 'server/entry.mjs'), 'export default {};');
-    const workers = JSON.stringify({ main: 'entry.mjs', assets: { directory: '../client' } });
-    await writeFile(join(rawBuild, 'server/wrangler.json'), workers);
+    await writeFile(join(rawBuild, 'assets/index.html'), '<h1>Site</h1>');
+    await writeFile(join(rawBuild, 'assets/.assetsignore'), 'worker metadata');
+    await writeFile(join(rawBuild, 'bundle/entry.mjs'), 'export default {};');
+    const workers = JSON.stringify({
+      name: 'codewolffy-astro-build',
+      manifest: { mainModule: 'entry.mjs' },
+    });
+    await writeFile(join(rawBuild, 'worker.config.json'), workers);
     await writeFile(
       join(root, 'wrangler.toml'),
       'name = "custom-site"\npages_build_output_dir = "dist"\n'
     );
     prepareCloudflarePagesOutput(root);
-    assert.equal(await readFile(join(rawBuild, 'server/wrangler.json'), 'utf8'), workers);
+    assert.equal(await readFile(join(rawBuild, 'worker.config.json'), 'utf8'), workers);
     assert.equal(await readFile(join(root, 'dist/index.html'), 'utf8'), '<h1>Site</h1>');
     assert.match(
       await readFile(join(root, '.astro/pages-wrangler.toml'), 'utf8'),

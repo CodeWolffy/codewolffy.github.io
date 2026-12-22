@@ -1,6 +1,9 @@
 import type { Mermaid } from 'mermaid';
 
-type MermaidApi = Pick<Mermaid, 'initialize' | 'render'>;
+interface MermaidApi {
+  initialize: Mermaid['initialize'];
+  render: (id: string, text: string) => Promise<{ svg: string }>;
+}
 export type MermaidTheme = 'light' | 'dark';
 
 interface MermaidRendererOptions {

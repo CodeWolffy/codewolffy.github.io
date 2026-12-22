@@ -45,7 +45,7 @@
       "categoryId": "DIC_kwDOQ9k4Js4C1Mb7",
       "mapping": "pathname",
       "reactionsEnabled": "1",
-      "emitMetadata": "0",
+      "emitMetadata": "1",
       "inputPosition": "bottom",
       "lang": "zh-CN",
       "loading": "eager"

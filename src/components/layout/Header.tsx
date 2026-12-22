@@ -293,7 +293,7 @@ export function Header({
           {/* Backdrop */}
           <div
             data-overlay-backdrop="true"
-            className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] touch-none lg:hidden animate-in fade-in-0 duration-200"
+            className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] touch-none lg:hidden animate-fade-in"
             onClick={() => setActivePanel(null)}
             aria-hidden="true"
           />
@@ -302,7 +302,7 @@ export function Header({
           <div
             ref={mobileNavRef}
             id="mobile-nav"
-            className="absolute top-[calc(100%+0.5rem)] left-3 sm:left-4 z-50 w-[9.25rem] sm:w-[9.75rem] max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border border-border/70 bg-card/95 p-1 shadow-2xl shadow-black/15 backdrop-blur-md lg:hidden animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-150"
+            className="absolute top-[calc(100%+0.5rem)] left-3 sm:left-4 z-50 w-[9.25rem] sm:w-[9.75rem] max-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border border-border/70 bg-card/95 p-1 shadow-2xl shadow-black/15 backdrop-blur-md lg:hidden animate-popover-in"
           >
             <nav className="flex flex-col space-y-0.5" aria-label="移动端导航">
               {navigation.map((item) => {

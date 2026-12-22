@@ -339,13 +339,12 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
     configure: (mermaid, theme) => {
       mermaid.initialize({
         startOnLoad: false,
-        // Mermaid 12 默认使用 ELK 和 neo；保留现有文章的布局与外观。
+        // Mermaid 12+ 默认使用 ELK 和 neo；保留现有文章的布局与外观。
         layout: 'dagre',
         look: 'classic',
         theme: theme === 'dark' ? 'dark' : 'default',
         securityLevel: 'strict',
         suppressErrorRendering: true,
-        htmlLabels: false,
         fontFamily:
           'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
         maxTextSize: 100000,
@@ -359,7 +358,6 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
         },
         flowchart: {
           useMaxWidth: false, // 禁用自动宽度
-          htmlLabels: true,
           rankSpacing: 50,
           nodeSpacing: 30,
         },
@@ -493,13 +491,13 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
 
   const fitSvgViewport = (svgElement: SVGSVGElement) => {
     const fallback = getSvgIntrinsicSize(svgElement);
-    const contentRoot =
-      (svgElement.querySelector(':scope > g') as SVGGElement | null) || svgElement;
 
     try {
-      const bbox = contentRoot.getBBox();
+      // Mermaid 13 在 <svg> 下输出多个平级图层（edgePaths / edgeLabels / nodes / clusters），
+      // 必须直接对 <svg> 整体求包络盒，不能只取第一个 :scope > g。
+      const bbox = svgElement.getBBox();
       if (bbox.width > 0 && bbox.height > 0) {
-        const padding = 28;
+        const padding = 24;
         const x = bbox.x - padding;
         const y = bbox.y - padding;
         const width = bbox.width + padding * 2;
@@ -525,14 +523,14 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
     const scrollContainer = element.closest('.mermaid-scroll-container') as HTMLElement | null;
     const availableWidth = Math.max(320, (scrollContainer?.clientWidth || 760) - 32);
     const { width, height } = fitSvgViewport(svgElement);
-    const targetWidth = Math.min(availableWidth * 0.82, 760);
-    const minScale = isErDiagram ? 0.72 : 0.82;
-    const maxScale = isErDiagram ? 1.18 : 1.35;
+    const targetWidth = Math.min(availableWidth * 0.94, 860);
+    const minScale = isErDiagram ? 0.72 : 0.75;
+    const maxScale = isErDiagram ? 1.15 : 1.25;
     const scale = Math.min(maxScale, Math.max(minScale, targetWidth / width));
     const displayWidth = Math.round(width * scale);
     const displayHeight = Math.round(height * scale);
 
-    svgElement.removeAttribute('style');
+    // 保留 Mermaid 13 写入 <svg style="..."> 的 --_* 主题 CSS 变量，仅更新尺寸属性
     svgElement.setAttribute('width', String(displayWidth));
     svgElement.setAttribute('height', String(displayHeight));
     svgElement.dataset.baseWidth = String(displayWidth);
@@ -555,11 +553,11 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
 
       container.addEventListener('mousedown', (e: Event) => {
         const event = e as MouseEvent;
-        if ((event.target as HTMLElement).closest('button')) return;
+        if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
         isDragging = true;
         (container as HTMLElement).style.cursor = 'grabbing';
-        startX = event.pageX - (container as HTMLElement).offsetLeft;
-        startY = event.pageY - (container as HTMLElement).offsetTop;
+        startX = event.clientX;
+        startY = event.clientY;
         scrollLeft = (container as HTMLElement).scrollLeft;
         scrollTop = (container as HTMLElement).scrollTop;
       });
@@ -578,10 +576,8 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
         if (!isDragging) return;
         e.preventDefault();
         const event = e as MouseEvent;
-        const x = event.pageX - (container as HTMLElement).offsetLeft;
-        const y = event.pageY - (container as HTMLElement).offsetTop;
-        const walkX = (x - startX) * 1.5;
-        const walkY = (y - startY) * 1.5;
+        const walkX = (event.clientX - startX) * 1.25;
+        const walkY = (event.clientY - startY) * 1.25;
         (container as HTMLElement).scrollLeft = scrollLeft - walkX;
         (container as HTMLElement).scrollTop = scrollTop - walkY;
       });
@@ -803,10 +799,57 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
 </script>
 
 <style is:global>
+  .mermaid-container,
+  .mermaid-modal {
+    /* 对接 Mermaid 13 原生 CSS 变量，让图表与站点亮/暗设计体系保持一致 */
+    --mermaid-fontFamily:
+      ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+      'Microsoft YaHei', sans-serif;
+    --mermaid-background: #ffffff;
+    --mermaid-mainBkg: #f8fafc;
+    --mermaid-nodeBorder: #64748b;
+    --mermaid-primaryBorderColor: #64748b;
+    --mermaid-nodeTextColor: #0f172a;
+    --mermaid-titleColor: #0f172a;
+    --mermaid-lineColor: #475569;
+    --mermaid-arrowheadColor: #475569;
+    --mermaid-edgeLabelBackground: #ffffff;
+    --mermaid-flowchartEdgeLabelColor: #334155;
+    --mermaid-erEdgeLabelColor: #334155;
+    --mermaid-clusterBkg: #f1f5f9;
+    --mermaid-clusterBorder: #cbd5e1;
+    --mermaid-rowOdd: #ffffff;
+    --mermaid-rowEven: #f8fafc;
+    --mermaid-erMarkerFill: #ffffff;
+    --mermaid-strokeWidth: 1.5px;
+    --mermaid-dropShadow: drop-shadow(0 1px 2px rgb(15 23 42 / 0.06));
+  }
+
+  .dark .mermaid-container,
+  .dark .mermaid-modal {
+    --mermaid-background: #111827;
+    --mermaid-mainBkg: #1e293b;
+    --mermaid-nodeBorder: #64748b;
+    --mermaid-primaryBorderColor: #64748b;
+    --mermaid-nodeTextColor: #e2e8f0;
+    --mermaid-titleColor: #f1f5f9;
+    --mermaid-lineColor: #94a3b8;
+    --mermaid-arrowheadColor: #94a3b8;
+    --mermaid-edgeLabelBackground: #0f172a;
+    --mermaid-flowchartEdgeLabelColor: #cbd5e1;
+    --mermaid-erEdgeLabelColor: #cbd5e1;
+    --mermaid-clusterBkg: #162032;
+    --mermaid-clusterBorder: #334155;
+    --mermaid-rowOdd: #1a2436;
+    --mermaid-rowEven: #141d2e;
+    --mermaid-erMarkerFill: #111827;
+    --mermaid-dropShadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.25));
+  }
+
   .mermaid-container {
     position: relative;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: 0.75rem;
     background: var(--card);
     overflow: hidden;
     width: 100%;
@@ -870,7 +913,7 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
   }
 
   .mermaid-scroll-container {
-    max-height: 500px;
+    max-height: 640px;
     overflow: auto;
     cursor: grab;
     user-select: none;
@@ -885,13 +928,27 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
     display: flex;
     justify-content: center;
     min-width: max-content;
-    padding: 1rem;
-    padding-top: 3rem;
+    padding: 1.25rem 1rem 1.5rem;
+    padding-top: 3.25rem;
   }
 
   .mermaid {
     display: block;
     background: transparent;
+  }
+
+  .mermaid:not([data-processed]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 160px;
+    min-width: 240px;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+  }
+
+  .mermaid:not([data-processed])::after {
+    content: '正在渲染图表…';
   }
 
   /* 重置 mermaid 容器样式，避免继承 prose 的干扰 */
@@ -1000,10 +1057,7 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
   .mermaid svg text,
   .mermaid svg span,
   .mermaid g {
-    font-family:
-      ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-      'Segoe UI Symbol', 'Noto Color Emoji';
-    font-size: 14px;
+    font-family: var(--mermaid-fontFamily);
     letter-spacing: normal;
     line-height: normal;
     text-transform: none;
@@ -1140,7 +1194,11 @@ const id = occurrence === 0 ? `mermaid-${chartHash}` : `mermaid-${chartHash}-${o
   }
 
   .mermaid-modal-chart {
-    display: inline-block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: max-content;
+    min-height: 100%;
   }
 
   .mermaid-modal-chart svg {

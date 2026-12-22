@@ -304,15 +304,3 @@
     0 2px 4px -2px rgb(0 0 0 / 0.1);
   cursor: zoom-in;
 }
-
-.medium-zoom-overlay {
-  z-index: 100 !important;
-  background-color: var(--background) !important;
-}
-
-.medium-zoom-image--opened {
-  z-index: 101 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  margin: 0 !important;
-}

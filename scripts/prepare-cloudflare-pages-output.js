@@ -13,12 +13,14 @@ import { projectRoot } from './lib/commands.mjs';
 
 export function prepareCloudflarePagesOutput(root = projectRoot) {
   const distDir = resolve(root, 'dist');
-  const rawBuild = resolve(root, '.astro/cloudflare-build');
-  const clientDir = join(rawBuild, 'client');
-  const serverDir = join(rawBuild, 'server');
+  const v1Build = resolve(root, '.cloudflare/output/v1/workers/default');
+  const legacyBuild = resolve(root, '.astro/cloudflare-build');
+  const useV1Layout = existsSync(join(v1Build, 'bundle', 'entry.mjs'));
+  const clientDir = useV1Layout ? join(v1Build, 'assets') : join(legacyBuild, 'client');
+  const serverDir = useV1Layout ? join(v1Build, 'bundle') : join(legacyBuild, 'server');
   if (!existsSync(clientDir) || !existsSync(join(serverDir, 'entry.mjs'))) {
     throw new Error(
-      'Cloudflare build is incomplete: expected .astro/cloudflare-build/client and server/entry.mjs.'
+      'Cloudflare build is incomplete: expected .cloudflare/output/v1/workers/default/{assets,bundle/entry.mjs}.'
     );
   }
 
@@ -48,6 +50,7 @@ export function prepareCloudflarePagesOutput(root = projectRoot) {
     throw new Error('wrangler.toml must define pages_build_output_dir.');
   }
   const pagesConfigPath = join(root, '.astro', 'pages-wrangler.toml');
+  mkdirSync(dirname(pagesConfigPath), { recursive: true });
   writeFileSync(
     pagesConfigPath,
     originalConfig.replace(/^pages_build_output_dir\s*=.*$/m, 'pages_build_output_dir = "../dist"')
